@@ -61,7 +61,21 @@ import fr.paris.lutece.plugins.blog.business.portlet.BlogPublicationHome;
 import fr.paris.lutece.plugins.blog.service.BlogService;
 import fr.paris.lutece.plugins.blog.service.PublishingService;
 import fr.paris.lutece.plugins.blog.service.docsearch.BlogSearchService;
+import fr.paris.lutece.api.user.User;
+import fr.paris.lutece.plugins.blog.service.BlogAjaxTokenService;
 import fr.paris.lutece.portal.business.portlet.PortletHome;
+import fr.paris.lutece.portal.business.portlet.PortletType;
+import fr.paris.lutece.portal.service.i18n.I18nService;
+import fr.paris.lutece.portal.service.message.AdminMessage;
+import fr.paris.lutece.portal.service.message.AdminMessageService;
+import fr.paris.lutece.portal.service.portlet.PortletResourceIdService;
+import fr.paris.lutece.portal.service.rbac.RBACService;
+import fr.paris.lutece.portal.service.util.AppLogService;
+import fr.paris.lutece.portal.web.LocalVariables;
+import fr.paris.lutece.portal.web.constants.Messages;
+import fr.paris.lutece.util.json.ErrorJsonResponse;
+import jakarta.servlet.http.HttpServletResponse;
+import org.apache.commons.lang3.math.NumberUtils;
 import fr.paris.lutece.portal.business.user.AdminUser;
 import fr.paris.lutece.portal.service.admin.AdminUserService;
 import fr.paris.lutece.portal.service.util.AppPathService;
@@ -125,6 +139,7 @@ public class BlogListPortletJspBean extends PortletJspBean
     private static final String VIEW_MODIFY_PORTLET = "getModify";
 
     private static final String RESPONSE_SUCCESS = "SUCCESS";
+    private static final String RESPONSE_ACCESS_DENIED = "ACCESS_DENIED";
 
     // //////////////////////////////////////////////////////////////////////////
     // Constants
@@ -170,7 +185,10 @@ public class BlogListPortletJspBean extends PortletJspBean
      */
     protected Map<String, Object> getPaginatedListModel( HttpServletRequest request )
     {
+        // only the posts the user may publish are offered
+        AdminUser user = AdminUserService.getAdminUser( request );
         List<Integer> listBlogsId = filterBlogIds( request );
+        listBlogsId.removeIf( nIdBlog -> !isPublishAllowed( nIdBlog, user ) );
 
         _strCurrentPageIndex = AbstractPaginator.getPageIndex( request, AbstractPaginator.PARAMETER_PAGE_INDEX, _strCurrentPageIndex );
         _nItemsPerPage = AbstractPaginator.getItemsPerPage( request, AbstractPaginator.PARAMETER_ITEMS_PER_PAGE, _nDefaultItemsPerPage, _nItemsPerPage );
@@ -213,6 +231,7 @@ public class BlogListPortletJspBean extends PortletJspBean
         model.put( MARK_DATE_UPDATE_BLOG_AFTER, _dateUpdateBlogAfter );
         model.put( MARK_DATE_UPDATE_BLOG_BEFOR, _dateUpdateBlogBefor );
         model.put( MARK_UNPUBLISHED, _nIsUnpublished );
+        model.put( BlogAjaxTokenService.MARK_AJAX_TOKEN, BlogAjaxTokenService.getToken( request ) );
 
         return model;
     }
@@ -313,6 +332,11 @@ public class BlogListPortletJspBean extends PortletJspBean
 
     public String getSearch( HttpServletRequest request )
     {
+        AdminUser user = AdminUserService.getAdminUser( request );
+        if ( !isPortletEditionAllowed( user ) )
+        {
+            return getAjaxRefusal( request, user );
+        }
         Map<String, Object> data = new HashMap<>( );
         String strButtonSearch = request.getParameter( PARAMETER_BUTTON_SEARCH );
         String strButtonReset = request.getParameter( PARAMETER_BUTTON_RESET );
@@ -320,6 +344,8 @@ public class BlogListPortletJspBean extends PortletJspBean
         setSearchBlog( request, strButtonSearch, strButtonReset );
 
         List<Integer> listBlogsId = filterBlogIds( request );
+        // only the posts the user may publish are offered
+        listBlogsId.removeIf( nIdBlog -> !isPublishAllowed( nIdBlog, user ) );
 
         List<BlogSerializable> listBlogNotPublished = new ArrayList<>( );
 
@@ -356,7 +382,13 @@ public class BlogListPortletJspBean extends PortletJspBean
     {
         String strIdPage = request.getParameter( PARAMETER_PAGE_ID );
         String strIdPortletType = request.getParameter( PARAMETER_PORTLET_TYPE_ID );
-        _portlet = ( _portlet != null && request.getParameter( AbstractPaginator.PARAMETER_PAGE_INDEX ) != null ) ? _portlet : new BlogListPortlet( );
+        // the screen needs the permission the creation needs (the pages are checked by init)
+        if ( !isAuthorizedOnPortletType( new BlogListPortlet( ).getPortletTypeId( ), PortletResourceIdService.PERMISSION_CREATE ) )
+        {
+            return getAccessDeniedHtml( );
+        }
+        _portlet = ( _portlet != null && _portlet.getId( ) == 0 && request.getParameter( AbstractPaginator.PARAMETER_PAGE_INDEX ) != null ) ? _portlet
+                : new BlogListPortlet( );
         Map<String, Object> model = getPaginatedListModel( request );
         HtmlTemplate template = getCreateTemplate( strIdPage, strIdPortletType, model );
 
@@ -376,7 +408,12 @@ public class BlogListPortletJspBean extends PortletJspBean
     {
         String strPortletId = request.getParameter( PARAMETER_PORTLET_ID );
         int nPortletId = Integer.parseInt( strPortletId );
-        _portlet = ( _portlet != null && request.getParameter( AbstractPaginator.PARAMETER_PAGE_INDEX ) != null ) ? _portlet
+        // the screen needs the permission the modification needs (the pages are checked by init)
+        if ( !isAuthorizedOnPortletType( new BlogListPortlet( ).getPortletTypeId( ), PortletResourceIdService.PERMISSION_MANAGE ) )
+        {
+            return getAccessDeniedHtml( );
+        }
+        _portlet = ( _portlet != null && _portlet.getId( ) == nPortletId && request.getParameter( AbstractPaginator.PARAMETER_PAGE_INDEX ) != null ) ? _portlet
                 : (BlogListPortlet) PortletHome.findByPrimaryKey( nPortletId );
         Map<String, Object> model = getPaginatedListModel( request );
 
@@ -413,8 +450,19 @@ public class BlogListPortletJspBean extends PortletJspBean
 
         int order = 1;
 
+        // the permission to create a portlet of this type, on a page in the perimeter of the user, and to publish the posts added
+        String strErrorUrl = checkPortletPermission( request, _portlet.getPortletTypeId( ), PortletResourceIdService.PERMISSION_CREATE, nIdPage );
+        if ( strErrorUrl == null )
+        {
+            strErrorUrl = checkPublishedBlogs( request, 0 );
+        }
+        if ( strErrorUrl != null )
+        {
+            return strErrorUrl;
+        }
+
         // get portlet common attributes
-        String strErrorUrl = setPortletCommonData( request, _portlet );
+        strErrorUrl = setPortletCommonData( request, _portlet );
 
         if ( strErrorUrl != null )
         {
@@ -472,8 +520,21 @@ public class BlogListPortletJspBean extends PortletJspBean
 
         int order = 1;
 
+        // the permission to manage a portlet of this type, on its page and on the page posted, and to publish or unpublish the posts changed
+        int nPostedPageId = NumberUtils.toInt( request.getParameter( PARAMETER_PAGE_ID ), _portlet.getPageId( ) );
+        String strErrorUrl = checkPortletPermission( request, _portlet.getPortletTypeId( ), PortletResourceIdService.PERMISSION_MANAGE,
+                _portlet.getPageId( ), nPostedPageId );
+        if ( strErrorUrl == null )
+        {
+            strErrorUrl = checkPublishedBlogs( request, _portlet.getId( ) );
+        }
+        if ( strErrorUrl != null )
+        {
+            return strErrorUrl;
+        }
+
         // retrieve portlet common attributes
-        String strErrorUrl = setPortletCommonData( request, _portlet );
+        strErrorUrl = setPortletCommonData( request, _portlet );
 
         if ( strErrorUrl != null )
         {
@@ -529,7 +590,14 @@ public class BlogListPortletJspBean extends PortletJspBean
         String strIdDocument = request.getParameter( PARAMETER_DOCUMENT_ID );
         String strOrderDocument = request.getParameter( PARAMETER_DOCUMENT_ORDER );
 
-        int nIdDocument = Integer.parseInt( strIdDocument );
+        int nIdDocument = NumberUtils.toInt( strIdDocument, -1 );
+
+        // a change of the list kept in session: sent by POST with the token, by a user who may edit the portlet and publish the post
+        AdminUser user = AdminUserService.getAdminUser( request );
+        if ( !isPortletEditionAllowed( user ) || !BlogAjaxTokenService.isValid( request ) || !isPublishAllowed( nIdDocument, user ) )
+        {
+            return getAjaxRefusal( request, user );
+        }
         BlogPublication doc = PublishingService.getInstance( ).getBlogPublication( _portlet.getId( ), nIdDocument );
         if ( doc == null )
         {
@@ -553,6 +621,146 @@ public class BlogListPortletJspBean extends PortletJspBean
             }
 
         return JsonUtil.buildJsonResponse( new JsonResponse( RESPONSE_SUCCESS ) );
+    }
+
+    /**
+     * Tells whether the user may edit the portlet kept in session: the right of the site, the permission on the portlet type (creation of a
+     * new portlet, management of an existing one) and its page in the perimeter of the user
+     *
+     * @param user
+     *            the user
+     * @return true if the user may edit the portlet
+     */
+    private boolean isPortletEditionAllowed( AdminUser user )
+    {
+        if ( user == null || _portlet == null || !user.checkRight( RIGHT_MANAGE_ADMIN_SITE ) )
+        {
+            return false;
+        }
+        String strPermission = ( _portlet.getId( ) == 0 ) ? PortletResourceIdService.PERMISSION_CREATE : PortletResourceIdService.PERMISSION_MANAGE;
+        return RBACService.isAuthorized( PortletType.RESOURCE_TYPE, _portlet.getPortletTypeId( ), strPermission, (User) user )
+                && ( _portlet.getId( ) == 0 || isPageInPerimeter( _portlet.getPageId( ), user ) );
+    }
+
+    /**
+     * Tells whether the user may publish a post in the portlet, or remove it from the portlet: an existing post he holds the permission to
+     * publish
+     *
+     * @param nIdBlog
+     *            the post
+     * @param user
+     *            the user
+     * @return true if the user may publish the post
+     */
+    private static boolean isPublishAllowed( int nIdBlog, AdminUser user )
+    {
+        return nIdBlog > 0 && user != null && BlogHome.findByPrimaryKey( nIdBlog ) != null
+                && RBACService.isAuthorized( Blog.PROPERTY_RESOURCE_TYPE, String.valueOf( nIdBlog ), Blog.PERMISSION_PUBLISH, (User) user );
+    }
+
+    /**
+     * Checks the posts the saved portlet adds or removes: the user must hold the permission to publish each of them, and a post added must not
+     * be archived
+     *
+     * @param request
+     *            the request
+     * @param nIdPortlet
+     *            the portlet saved, 0 for a creation
+     * @return the URL of the access denied message, or null if allowed
+     */
+    private String checkPublishedBlogs( HttpServletRequest request, int nIdPortlet )
+    {
+        AdminUser user = AdminUserService.getAdminUser( request );
+        java.util.Set<Integer> setBefore = new java.util.HashSet<>( );
+        if ( nIdPortlet > 0 )
+        {
+            BlogPublicationHome.getDocPublicationByPortlet( nIdPortlet ).forEach( pub -> setBefore.add( pub.getIdBlog( ) ) );
+        }
+        java.util.Set<Integer> setAfter = new java.util.HashSet<>( );
+        _portlet.getArrayBlogs( ).forEach( pub -> setAfter.add( pub.getIdBlog( ) ) );
+
+        for ( Integer nIdBlog : setAfter )
+        {
+            if ( !setBefore.contains( nIdBlog ) )
+            {
+                Blog blog = BlogHome.findByPrimaryKey( nIdBlog );
+                if ( blog == null || blog.isArchived( ) || !isPublishAllowed( nIdBlog, user ) )
+                {
+                    return getAccessDeniedUrl( request, user, nIdBlog );
+                }
+            }
+        }
+        for ( Integer nIdBlog : setBefore )
+        {
+            if ( !setAfter.contains( nIdBlog ) && BlogHome.findByPrimaryKey( nIdBlog ) != null && !isPublishAllowed( nIdBlog, user ) )
+            {
+                return getAccessDeniedUrl( request, user, nIdBlog );
+            }
+        }
+        return null;
+    }
+
+    /**
+     * The access denied message of a post the user may not publish
+     *
+     * @param request
+     *            the request
+     * @param user
+     *            the user
+     * @param nIdBlog
+     *            the post
+     * @return the URL of the message
+     */
+    private static String getAccessDeniedUrl( HttpServletRequest request, AdminUser user, int nIdBlog )
+    {
+        AppLogService.info( "Blog list portlet: user {} may not publish or unpublish the post {}", ( user != null ) ? user.getAccessCode( ) : null, nIdBlog );
+        return AdminMessageService.getMessageUrl( request, Messages.USER_ACCESS_DENIED, AdminMessage.TYPE_STOP );
+    }
+
+    /**
+     * The JSON of a refused AJAX request, with the status 403
+     *
+     * @param request
+     *            the request
+     * @param user
+     *            the user
+     * @return the JSON of the refusal
+     */
+    private static String getAjaxRefusal( HttpServletRequest request, AdminUser user )
+    {
+        AppLogService.info( "Blog list portlet AJAX request refused: user {}, {} {}", ( user != null ) ? user.getAccessCode( ) : null, request.getMethod( ),
+                request.getRequestURI( ) );
+        HttpServletResponse response = LocalVariables.getResponse( );
+        if ( response != null )
+        {
+            response.setStatus( HttpServletResponse.SC_FORBIDDEN );
+        }
+        return JsonUtil.buildJsonResponse( new ErrorJsonResponse( RESPONSE_ACCESS_DENIED ) );
+    }
+
+    /**
+     * Tells whether the current user holds a permission on a portlet type
+     *
+     * @param strPortletTypeId
+     *            the portlet type
+     * @param strPermission
+     *            the permission on the portlet type
+     * @return true if the user holds the permission
+     */
+    private boolean isAuthorizedOnPortletType( String strPortletTypeId, String strPermission )
+    {
+        return RBACService.isAuthorized( PortletType.RESOURCE_TYPE, strPortletTypeId, strPermission, (User) getUser( ) );
+    }
+
+    /**
+     * The access denied message, in place of a creation or modification screen
+     *
+     * @return the HTML of the message
+     */
+    private String getAccessDeniedHtml( )
+    {
+        return "<div class=\"alert alert-danger\" role=\"alert\">" + I18nService.getLocalizedString( Messages.USER_ACCESS_DENIED, getLocale( ) )
+                + "</div>";
     }
 
     /**

@@ -132,6 +132,8 @@ import {
 } from './themes/shared/modules/luteceDraggable.js';
 
 const baseUrl = document.getElementsByTagName('base')[0].href;
+// The posts added or removed are kept in the session until the portlet is saved: sent by POST with the token of the session
+const blogAjaxToken = '${(blog_ajax_token!)?js_string?no_esc}';
 
 
 function moveItem( sourceList, targetList ) {
@@ -337,11 +339,11 @@ function updateBlogListDraggable( blogList ) {
 
 
 async function doAddDocument( idDocument, orderDocument ){
-  await fetch(`<#noparse>${baseUrl}jsp/admin/plugins/blog/DoAddDocument.jsp?idDocument=${idDocument}&orderDocument=${orderDocument}&action=add</#noparse>`)
+  await fetch(`<#noparse>${baseUrl}jsp/admin/plugins/blog/DoAddDocument.jsp?idDocument=${idDocument}&orderDocument=${orderDocument}&action=add</#noparse>`, { method: 'POST', headers: { 'X-Blog-Token': blogAjaxToken } })
 }
 
 async function doDeleteDocument(idDocument) {
-  await fetch(`<#noparse>${baseUrl}jsp/admin/plugins/blog/DoAddDocument.jsp?idDocument=${idDocument}&action=remove</#noparse>`)
+  await fetch(`<#noparse>${baseUrl}jsp/admin/plugins/blog/DoAddDocument.jsp?idDocument=${idDocument}&action=remove</#noparse>`, { method: 'POST', headers: { 'X-Blog-Token': blogAjaxToken } })
 }
 
 

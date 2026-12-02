@@ -41,7 +41,17 @@ import fr.paris.lutece.plugins.blog.business.portlet.BlogPublication;
 import fr.paris.lutece.plugins.blog.business.portlet.BlogPublicationHome;
 import fr.paris.lutece.plugins.blog.service.BlogParameterService;
 import fr.paris.lutece.plugins.blog.service.BlogService;
+import fr.paris.lutece.api.user.User;
 import fr.paris.lutece.portal.business.portlet.PortletHome;
+import fr.paris.lutece.portal.business.portlet.PortletType;
+import fr.paris.lutece.portal.business.rbac.RBAC;
+import fr.paris.lutece.portal.service.i18n.I18nService;
+import fr.paris.lutece.portal.service.message.AdminMessage;
+import fr.paris.lutece.portal.service.message.AdminMessageService;
+import fr.paris.lutece.portal.service.portlet.PortletResourceIdService;
+import fr.paris.lutece.portal.service.rbac.RBACService;
+import fr.paris.lutece.portal.web.constants.Messages;
+import org.apache.commons.lang3.math.NumberUtils;
 import fr.paris.lutece.portal.web.portlet.PortletJspBean;
 import fr.paris.lutece.util.html.HtmlTemplate;
 import fr.paris.lutece.portal.service.util.AppPathService;
@@ -92,7 +102,15 @@ public class BlogPortletJspBean extends PortletJspBean
     {
         String strPageId = request.getParameter( PARAMETER_PAGE_ID );
         String strPortletTypeId = request.getParameter( PARAMETER_PORTLET_TYPE_ID );
-        List<Blog> listBlog = BlogHome.selectByArchiveStatus(false);
+        // the screen needs the permission the creation needs (the pages are checked by init)
+        if ( !RBACService.isAuthorized( PortletType.RESOURCE_TYPE, new BlogPortlet( ).getPortletTypeId( ), PortletResourceIdService.PERMISSION_CREATE,
+                (User) getUser( ) ) )
+        {
+            return getAccessDeniedHtml( );
+        }
+        // only the posts the user may publish are offered
+        List<Blog> listBlog = BlogHome.selectByArchiveStatus( false );
+        listBlog.removeIf( blog -> !isAuthorizedOnBlog( blog.getId( ), Blog.PERMISSION_PUBLISH ) );
         HashMap<String, Object> model = new HashMap<>( );
 
         model.put( MARK_WEBAPP_URL, AppPathService.getBaseUrl( request ) );
@@ -116,6 +134,12 @@ public class BlogPortletJspBean extends PortletJspBean
         String strPortletId = request.getParameter( PARAMETER_PORTLET_ID );
         int nPortletId = Integer.parseInt( strPortletId );
         BlogPortlet portlet = (BlogPortlet) PortletHome.findByPrimaryKey( nPortletId );
+        // the screen needs the permissions the modification needs: on the portlet type and on the post it edits (the pages are checked by init)
+        if ( !RBACService.isAuthorized( PortletType.RESOURCE_TYPE, portlet.getPortletTypeId( ), PortletResourceIdService.PERMISSION_MANAGE,
+                (User) getUser( ) ) || !isAuthorizedOnBlog( portlet.getContentId( ), Blog.PERMISSION_MODIFY ) )
+        {
+            return getAccessDeniedHtml( );
+        }
         Blog blog = BlogHome.findByPrimaryKey( portlet.getContentId( ) );
         HashMap<String, Object> model = new HashMap<>( );
 
@@ -144,10 +168,32 @@ public class BlogPortletJspBean extends PortletJspBean
         String strSelectedBlog = request.getParameter( PARAMETER_HTMLDOC_SELECTED );
 
         // recovers portlet specific attributes
-        String strPageId = request.getParameter( PARAMETER_PAGE_ID );
-        int nPageId = Integer.parseInt( strPageId );
+        int nPageId = getPostedPageId( request );
+        if ( nPageId < 0 )
+        {
+            return getInvalidPageIdMessageUrl( request );
+        }
+
+        // the permission to create a portlet of this type, on a page in the perimeter of the user
+        String strDenied = checkPortletPermission( request, portlet.getPortletTypeId( ), PortletResourceIdService.PERMISSION_CREATE, nPageId );
+        if ( strDenied != null )
+        {
+            return strDenied;
+        }
+
         Blog blog = new Blog( );
-        if ( strSelectedBlog == null || StringUtils.isEmpty( strSelectedBlog ) || !StringUtils.isNumeric( strSelectedBlog ) )
+        boolean bNewBlog = strSelectedBlog == null || StringUtils.isEmpty( strSelectedBlog ) || !StringUtils.isNumeric( strSelectedBlog );
+        // the portlet publishes the post: a new post needs the permissions to create and to publish, an existing one to publish it, not archived
+        Blog blogSelected = bNewBlog ? null : BlogHome.findByPrimaryKey( NumberUtils.toInt( strSelectedBlog, -1 ) );
+        boolean bAllowed = bNewBlog
+                ? isAuthorizedOnBlog( RBAC.WILDCARD_RESOURCES_ID, Blog.PERMISSION_CREATE ) && isAuthorizedOnBlog( RBAC.WILDCARD_RESOURCES_ID, Blog.PERMISSION_PUBLISH )
+                : blogSelected != null && !blogSelected.isArchived( ) && isAuthorizedOnBlog( blogSelected.getId( ), Blog.PERMISSION_PUBLISH );
+        if ( !bAllowed )
+        {
+            return AdminMessageService.getMessageUrl( request, Messages.USER_ACCESS_DENIED, AdminMessage.TYPE_STOP );
+        }
+
+        if ( bNewBlog )
         {
             blog.setContentLabel( request.getParameter( PARAMETER_PORTLET_NAME ) );
             blog.setVersion( 1 );
@@ -162,7 +208,7 @@ public class BlogPortletJspBean extends PortletJspBean
         }
         else
         {
-            blog = BlogHome.findByPrimaryKey( Integer.parseInt( strSelectedBlog ) );
+            blog = blogSelected;
         }
         int nContentId = blog.getId( );
 
@@ -211,6 +257,20 @@ public class BlogPortletJspBean extends PortletJspBean
         String strPortletId = request.getParameter( PARAMETER_PORTLET_ID );
         int nPortletId = Integer.parseInt( strPortletId );
         BlogPortlet portlet = (BlogPortlet) PortletHome.findByPrimaryKey( nPortletId );
+
+        // the permission to manage a portlet of this type, on its page and on the page posted, and to modify the post it edits
+        int nPostedPageId = NumberUtils.toInt( request.getParameter( PARAMETER_PAGE_ID ), portlet.getPageId( ) );
+        String strDenied = checkPortletPermission( request, portlet.getPortletTypeId( ), PortletResourceIdService.PERMISSION_MANAGE, portlet.getPageId( ),
+                nPostedPageId );
+        if ( strDenied == null && !isAuthorizedOnBlog( portlet.getContentId( ), Blog.PERMISSION_MODIFY ) )
+        {
+            strDenied = AdminMessageService.getMessageUrl( request, Messages.USER_ACCESS_DENIED, AdminMessage.TYPE_STOP );
+        }
+        if ( strDenied != null )
+        {
+            return strDenied;
+        }
+
         Blog blog = BlogHome.findByPrimaryKey( portlet.getContentId( ) );
         // retrieve portlet common attributes
         String strErrorUrl = setPortletCommonData( request, portlet );
@@ -234,6 +294,45 @@ public class BlogPortletJspBean extends PortletJspBean
         BlogService.getInstance( ).fireUpdateBlogEvent( blog.getId( ) );
         // displays the page with the updated portlet
         return getPageUrl( portlet.getPageId( ) );
+    }
+
+    /**
+     * Tells whether the current user holds a permission on a post
+     *
+     * @param nIdBlog
+     *            the post
+     * @param strPermission
+     *            the permission
+     * @return true if the user holds the permission
+     */
+    private boolean isAuthorizedOnBlog( int nIdBlog, String strPermission )
+    {
+        return isAuthorizedOnBlog( String.valueOf( nIdBlog ), strPermission );
+    }
+
+    /**
+     * Tells whether the current user holds a permission on a post, or on all the posts
+     *
+     * @param strIdBlog
+     *            the post, or the wildcard
+     * @param strPermission
+     *            the permission
+     * @return true if the user holds the permission
+     */
+    private boolean isAuthorizedOnBlog( String strIdBlog, String strPermission )
+    {
+        return RBACService.isAuthorized( Blog.PROPERTY_RESOURCE_TYPE, strIdBlog, strPermission, (User) getUser( ) );
+    }
+
+    /**
+     * The access denied message, in place of a creation or modification screen
+     *
+     * @return the HTML of the message
+     */
+    private String getAccessDeniedHtml( )
+    {
+        return "<div class=\"alert alert-danger\" role=\"alert\">" + I18nService.getLocalizedString( Messages.USER_ACCESS_DENIED, getLocale( ) )
+                + "</div>";
     }
 
     /**
