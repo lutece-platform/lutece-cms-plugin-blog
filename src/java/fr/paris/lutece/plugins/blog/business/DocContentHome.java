@@ -130,6 +130,32 @@ public final class DocContentHome
     }
 
     /**
+     * Remove a document that is attached to no blog any more: the file of a post removed, or taken off its post, is not kept
+     *
+     * @param nIdDocument
+     *            the document id
+     */
+    public static void removeIfOrphan( int nIdDocument )
+    {
+        if ( _dao.loadBlogIdsByDocument( nIdDocument, _plugin ).isEmpty( ) )
+        {
+            _dao.deleteById( nIdDocument, _plugin );
+        }
+    }
+
+    /**
+     * Returns the identifiers of the blogs a document is attached to
+     *
+     * @param nIdDocument
+     *            the document id
+     * @return the identifiers of the blogs, empty if the document is attached to no blog
+     */
+    public static List<Integer> getBlogIdsByDocument( int nIdDocument )
+    {
+        return _dao.loadBlogIdsByDocument( nIdDocument, _plugin );
+    }
+
+    /**
      * Returns an instance of a DocContent whose identifier is specified in parameter
      * 
      * @param nIdDocument

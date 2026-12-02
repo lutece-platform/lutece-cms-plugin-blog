@@ -38,6 +38,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.sql.Date;
 import java.time.LocalDate;
+import java.util.ArrayList;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -46,9 +47,14 @@ import org.junit.jupiter.api.Test;
 import fr.paris.lutece.plugins.blog.TestUtils;
 import fr.paris.lutece.plugins.blog.business.Blog;
 import fr.paris.lutece.plugins.blog.business.BlogHome;
+import fr.paris.lutece.plugins.blog.business.portlet.BlogListPortlet;
+import fr.paris.lutece.plugins.blog.business.portlet.BlogListPortletHome;
 import fr.paris.lutece.plugins.blog.business.portlet.BlogPublication;
 import fr.paris.lutece.plugins.blog.business.portlet.BlogPublicationHome;
+import fr.paris.lutece.portal.business.portlet.Portlet;
+import fr.paris.lutece.portal.business.portlet.PortletHome;
 import fr.paris.lutece.portal.service.message.SiteMessageException;
+import fr.paris.lutece.portal.service.portal.PortalService;
 import fr.paris.lutece.test.LuteceTestCase;
 import fr.paris.lutece.test.mocks.MockHttpServletRequest;
 import jakarta.enterprise.inject.spi.CDI;
@@ -58,9 +64,8 @@ import jakarta.enterprise.inject.spi.CDI;
  */
 public class BlogAppPublicationTest extends LuteceTestCase
 {
-    private static final int ID_PORTLET = 987654;
-
     private Blog _blog;
+    private BlogListPortlet _portlet;
 
     @BeforeEach
     @Override
@@ -70,12 +75,29 @@ public class BlogAppPublicationTest extends LuteceTestCase
         _blog = TestUtils.createTestBlog( );
         // the version 1 of the history, as when the blog is created in the back office
         BlogHome.createVersion( _blog );
+
+        // the publications are made in a published portlet of the root page
+        _portlet = new BlogListPortlet( );
+        _portlet.setPageId( PortalService.getRootPageId( ) );
+        _portlet.setName( "publication test" );
+        _portlet.setStyleId( 0 );
+        _portlet.setColumn( 1 );
+        _portlet.setOrder( 1 );
+        _portlet.setStatus( Portlet.STATUS_PUBLISHED );
+        _portlet.setDisplayPortletTitle( 0 );
+        _portlet.setArrayBlogs( new ArrayList<>( ) );
+        BlogListPortletHome.getInstance( ).create( _portlet );
     }
 
     @AfterEach
     @Override
     protected void tearDown( ) throws Exception
     {
+        if ( _portlet != null )
+        {
+            BlogPublicationHome.removeByIdPortlet( _portlet.getId( ) );
+            _portlet.remove( );
+        }
         if ( _blog != null )
         {
             BlogPublicationHome.removeByBlogId( _blog.getId( ) );
@@ -105,6 +127,32 @@ public class BlogAppPublicationTest extends LuteceTestCase
         assertThrows( SiteMessageException.class, ( ) -> display( null ) );
     }
 
+    /**
+     * A post of a portlet the site no longer shows is not readable by its id
+     */
+    @Test
+    public void testBlogOfAnUnpublishedPortletIsNotShown( )
+    {
+        publish( LocalDate.now( ).minusDays( 1 ), LocalDate.now( ).plusDays( 10 ) );
+        PortletHome.updateStatus( _portlet, Portlet.STATUS_UNPUBLISHED );
+        assertThrows( SiteMessageException.class, ( ) -> display( null ) );
+    }
+
+    /**
+     * A publication in a portlet that does not exist does not make the post public
+     */
+    @Test
+    public void testPublicationInAnUnknownPortletIsNotShown( )
+    {
+        BlogPublication publication = new BlogPublication( );
+        publication.setIdBlog( _blog.getId( ) );
+        publication.setIdPortlet( 987654 );
+        publication.setDateBeginPublishing( Date.valueOf( LocalDate.now( ).minusDays( 1 ) ) );
+        publication.setDateEndPublishing( Date.valueOf( LocalDate.now( ).plusDays( 10 ) ) );
+        BlogPublicationHome.create( publication );
+        assertThrows( SiteMessageException.class, ( ) -> display( null ) );
+    }
+
     @Test
     public void testArchivedBlogIsNotShown( )
     {
@@ -125,7 +173,7 @@ public class BlogAppPublicationTest extends LuteceTestCase
     {
         BlogPublication publication = new BlogPublication( );
         publication.setIdBlog( _blog.getId( ) );
-        publication.setIdPortlet( ID_PORTLET );
+        publication.setIdPortlet( _portlet.getId( ) );
         publication.setDateBeginPublishing( Date.valueOf( begin ) );
         publication.setDateEndPublishing( Date.valueOf( end ) );
         BlogPublicationHome.create( publication );

@@ -57,6 +57,7 @@ public final class DocContentDAO implements IDocContentDAO
     private static final String SQL_QUERY_UPDATE = "UPDATE blog_content SET id_type= ?, text_value = ?, binary_value = ?, mime_type = ? WHERE id_document = ?";
     private static final String SQL_QUERY_SELECT_CONTENT_BY_PRIMARY_KEY = "SELECT  id_document, id_type , text_value , binary_value, mime_type FROM blog_content WHERE id_document = ? ";
     private static final String SQL_QUERY_DELETE_BY_ID = "DELETE FROM blog_content WHERE id_document = ?  ;";
+    private static final String SQL_QUERY_SELECT_BLOG_IDS_BY_DOCUMENT = "SELECT id_blog FROM blog_blog_content WHERE id_document = ? ";
 
     private static final String SQL_QUERY_SELECT_CONTENT_TYPE_BY_PRIMARY_KEY = "SELECT id_type, type_label FROM blog_content_type WHERE id_type = ? ";
     private static final String SQL_QUERY_SELECT_CONTENT_TYPE = "SELECT id_type, type_label FROM blog_content_type ";
@@ -257,4 +258,23 @@ public final class DocContentDAO implements IDocContentDAO
         return listcontentType;
     }
 
+
+    /**
+     * {@inheritDoc }
+     */
+    @Override
+    public List<Integer> loadBlogIdsByDocument( int nIdDocument, Plugin plugin )
+    {
+        List<Integer> listBlogIds = new ArrayList<>( );
+        try ( DAOUtil daoUtil = new DAOUtil( SQL_QUERY_SELECT_BLOG_IDS_BY_DOCUMENT, plugin ) )
+        {
+            daoUtil.setInt( 1, nIdDocument );
+            daoUtil.executeQuery( );
+            while ( daoUtil.next( ) )
+            {
+                listBlogIds.add( daoUtil.getInt( 1 ) );
+            }
+        }
+        return listBlogIds;
+    }
 }

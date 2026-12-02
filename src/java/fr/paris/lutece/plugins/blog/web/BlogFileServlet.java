@@ -40,6 +40,10 @@ import fr.paris.lutece.portal.service.util.AppPropertiesService;
 
 import org.apache.commons.lang3.StringUtils;
 
+import fr.paris.lutece.plugins.blog.service.BlogVisibilityService;
+import fr.paris.lutece.portal.business.user.AdminUser;
+import fr.paris.lutece.portal.service.admin.AdminUserService;
+
 import java.io.IOException;
 import java.io.OutputStream;
 
@@ -68,6 +72,8 @@ public class BlogFileServlet extends HttpServlet
     private static final String PROPERTY_MAX_AGE = "blog.fileServlet.maxAge";
     private static final long DEFAULT_MAX_AGE = 60L * 60 * 24 * 7; // 1 week
     private static final long MAX_AGE = AppPropertiesService.getPropertyLong( PROPERTY_MAX_AGE, DEFAULT_MAX_AGE );
+    private static final String RIGHT_MANAGE_BLOG = "BLOG_MANAGEMENT";
+    private static final int MAX_ID_LENGTH = 9;
 
     /**
      * Processes requests for both HTTP <code>GET</code> and <code>POST</code> methods.
@@ -84,40 +90,76 @@ public class BlogFileServlet extends HttpServlet
     protected void processRequest( HttpServletRequest request, HttpServletResponse httpResponse ) throws ServletException, IOException
     {
         String strIdFile = request.getParameter( PARAMETER_ID_FILE );
-        if ( !StringUtils.isEmpty( strIdFile ) && StringUtils.isNumeric( strIdFile ) )
+        if ( StringUtils.isEmpty( strIdFile ) || !StringUtils.isNumeric( strIdFile ) || strIdFile.length( ) > MAX_ID_LENGTH )
         {
-            int nIdResponse = Integer.parseInt( strIdFile );
-
-            DocContent docContent = DocContentHome.getDocsContent( nIdResponse );
-
-            if ( docContent == null )
-            {
-                AppLogService.error( LOG_UNKNOWN_ID_RESPONSE + strIdFile );
-                throw new ServletException( LOG_UNKNOWN_ID_RESPONSE + strIdFile );
-            }
-
-            httpResponse.setHeader( "Content-Disposition", "attachment; filename=\"" + docContent.getTextValue( ) + "\";" );
-            httpResponse.setHeader( "Content-type", docContent.getValueContentType( ) );
-            httpResponse.addHeader( "Content-Encoding", "UTF-8" );
-            httpResponse.addHeader( "Cache-Control", "public,max-age=" + MAX_AGE );
-
-            try ( OutputStream os = httpResponse.getOutputStream( ) )
-            {
-                os.write( docContent.getBinaryValue( ) );
-                // We do not close the output stream in finaly clause because it is
-                // the response stream,
-                // and an error message needs to be displayed if an exception occurs
-            }
-            catch( IOException e )
-            {
-                AppLogService.error( e.getStackTrace( ), e );
-            }
+            AppLogService.error( LOG_WRONG_ID_RESPONSE + StringUtils.abbreviate( strIdFile, MAX_ID_LENGTH ) );
+            httpResponse.sendError( HttpServletResponse.SC_NOT_FOUND );
+            return;
         }
-        else
+
+        int nIdFile = Integer.parseInt( strIdFile );
+
+        // A visitor gets the files of the posts he may see only; the back office of the blogs gets every file (edition, preview)
+        boolean bPublic = BlogVisibilityService.isDocumentVisible( nIdFile, request );
+        if ( !bPublic && !isBlogManager( request ) )
         {
-            AppLogService.error( LOG_WRONG_ID_RESPONSE + strIdFile );
-            throw new ServletException( );
+            AppLogService.debug( "Blog file servlet: file {} not visible to this request", nIdFile );
+            httpResponse.sendError( HttpServletResponse.SC_NOT_FOUND );
+            return;
         }
+
+        DocContent docContent = DocContentHome.getDocsContent( nIdFile );
+
+        if ( docContent == null )
+        {
+            AppLogService.error( LOG_UNKNOWN_ID_RESPONSE + strIdFile );
+            httpResponse.sendError( HttpServletResponse.SC_NOT_FOUND );
+            return;
+        }
+
+        httpResponse.setHeader( "Content-Disposition", "attachment; filename=\"" + getSafeFileName( docContent.getTextValue( ) ) + "\";" );
+        httpResponse.setHeader( "Content-type", docContent.getValueContentType( ) );
+        httpResponse.addHeader( "Content-Encoding", "UTF-8" );
+        httpResponse.setHeader( "X-Content-Type-Options", "nosniff" );
+        // a public file may be kept by the caches; a file served to the back office only must not
+        httpResponse.addHeader( "Cache-Control", bPublic ? "public,max-age=" + MAX_AGE : "private, no-store" );
+
+        try ( OutputStream os = httpResponse.getOutputStream( ) )
+        {
+            os.write( docContent.getBinaryValue( ) );
+            // We do not close the output stream in finaly clause because it is
+            // the response stream,
+            // and an error message needs to be displayed if an exception occurs
+        }
+        catch( IOException e )
+        {
+            AppLogService.error( e.getStackTrace( ), e );
+        }
+    }
+
+    /**
+     * Tells whether the request comes from a back office user managing the blogs
+     *
+     * @param request
+     *            the request
+     * @return true if the user holds the right of the blogs
+     */
+    private static boolean isBlogManager( HttpServletRequest request )
+    {
+        AdminUser user = AdminUserService.getAdminUser( request );
+        return user != null && user.checkRight( RIGHT_MANAGE_BLOG );
+    }
+
+    /**
+     * The file name written in the header: no quote nor line break of the name sent by the uploader
+     *
+     * @param strFileName
+     *            the stored file name
+     * @return the name to write in the header
+     */
+    private static String getSafeFileName( String strFileName )
+    {
+        return StringUtils.defaultString( strFileName ).replaceAll( "[\"\\\\\\r\\n]", "_" );
     }
 
     /**

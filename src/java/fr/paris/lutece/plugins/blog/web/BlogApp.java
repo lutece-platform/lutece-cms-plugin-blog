@@ -39,6 +39,7 @@ import fr.paris.lutece.plugins.blog.business.TagHome;
 import fr.paris.lutece.plugins.blog.business.portlet.BlogPublication;
 import fr.paris.lutece.plugins.blog.business.portlet.BlogPublicationHome;
 import fr.paris.lutece.plugins.blog.service.BlogService;
+import fr.paris.lutece.plugins.blog.service.BlogVisibilityService;
 import fr.paris.lutece.portal.business.user.AdminUser;
 import fr.paris.lutece.portal.service.admin.AdminUserService;
 import fr.paris.lutece.portal.service.message.SiteMessage;
@@ -159,20 +160,21 @@ public class BlogApp extends MVCApplication
             }
             listBlogPub = BlogPublicationHome.getDocPublicationByPortlet( nIdPortlet );
         }
+        // The related posts: those of the portlet the visitor may see now (publication current, portlet published, roles held)
         List<Blog> listBlogs = new ArrayList<>( );
+        Date now = new Date( );
 
-        for ( Blog doc : BlogService.getInstance( ).getListBlogWithoutBinaries( ) )
+        for ( BlogPublication pub : listBlogPub )
         {
-            for ( BlogPublication pub : listBlogPub )
+            if ( BlogVisibilityService.isPublicationVisible( pub, request, now ) )
             {
-                if ( doc.getId( ) == pub.getIdBlog( ) )
+                Blog doc = BlogService.getInstance( ).findByPrimaryKeyWithoutBinaries( pub.getIdBlog( ) );
+                if ( doc != null && !doc.isArchived( ) )
                 {
                     doc.setAttachedPortletId( nIdPortlet );
                     listBlogs.add( doc );
-
                 }
             }
-
         }
 
         Blog blog;
@@ -186,7 +188,7 @@ public class BlogApp extends MVCApplication
         }
 
         // A visitor sees the current version of a published blog only; the back office previews the others
-        if ( blog == null || ( !isPreviewAllowed( request, blog ) && ( nVersion > -1 || !isPublished( blog ) ) ) )
+        if ( blog == null || ( !isPreviewAllowed( request, blog ) && ( nVersion > -1 || !BlogVisibilityService.isBlogVisible( blog, request ) ) ) )
         {
             SiteMessageService.setMessage( request, MESSAGE_BLOG_NOT_FOUND, SiteMessage.TYPE_ERROR );
         }
@@ -235,25 +237,6 @@ public class BlogApp extends MVCApplication
         }
 
         return getXPage( TEMPLATE_VIEW_BLOG, getLocale( request ), model );
-    }
-
-    /**
-     * Tells whether a blog is published: not archived, with a publication begun and not ended
-     *
-     * @param blog
-     *            the blog
-     * @return true if the blog is published
-     */
-    private static boolean isPublished( Blog blog )
-    {
-        if ( blog.isArchived( ) || blog.getBlogPublication( ) == null )
-        {
-            return false;
-        }
-        Date now = new Date( );
-        return blog.getBlogPublication( ).stream( )
-                .anyMatch( pub -> pub.getDateBeginPublishing( ) != null && !pub.getDateBeginPublishing( ).after( now )
-                        && ( pub.getDateEndPublishing( ) == null || pub.getDateEndPublishing( ).after( now ) ) );
     }
 
     /**

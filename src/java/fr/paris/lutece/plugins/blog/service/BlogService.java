@@ -112,8 +112,14 @@ public class BlogService
 
         try
         {
+            // the files of the post are removed with it: a file attached to no post any more must not stay served
+            List<DocContent> listDocContent = DocContentHome.getDocsContentByHtmlDoc( nId );
             TagHome.removeTagDoc( nId );
             DocContentHome.remove( nId );
+            for ( DocContent docContent : listDocContent )
+            {
+                DocContentHome.removeIfOrphan( docContent.getId( ) );
+            }
             BlogHome.remove( nId );
             BlogHome.removeVersions( nId );
             TransactionManager.commitTransaction( BlogPlugin.getPlugin( ) );
@@ -313,6 +319,8 @@ public class BlogService
         for ( DocContent docCont : listDocContent )
         {
             DocContentHome.removeInBlogById( docCont.getId( ) );
+            // a file taken off the post is not kept
+            DocContentHome.removeIfOrphan( docCont.getId( ) );
         }
     }
 

@@ -142,4 +142,15 @@ public interface IDocContentDAO
      *            the plugin
      */
     void deleteInBlogById( int nDocumentId, Plugin plugin );
+
+    /**
+     * Load the identifiers of the blogs a document is attached to
+     *
+     * @param nIdDocument
+     *            the document Id
+     * @param plugin
+     *            the plugin
+     * @return the identifiers of the blogs, empty if the document is attached to no blog
+     */
+    List<Integer> loadBlogIdsByDocument( int nIdDocument, Plugin plugin );
 }
