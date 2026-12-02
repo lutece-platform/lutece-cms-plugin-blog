@@ -545,10 +545,14 @@ public class BlogJspBean extends ManageBlogJspBean
      * @return the hostory page
      */
     @View( value = VIEW_HISTORY_BLOG )
-    public String getHistoryBlog( HttpServletRequest request )
+    public String getHistoryBlog( HttpServletRequest request ) throws AccessDeniedException
     {
         _blog = null;
-        int nId = Integer.parseInt( request.getParameter( PARAMETER_ID_BLOG ) );
+        int nId = NumberUtils.toInt( request.getParameter( PARAMETER_ID_BLOG ), -1 );
+        if ( nId < 0 || !RBACService.isAuthorized( Blog.PROPERTY_RESOURCE_TYPE, String.valueOf( nId ), Blog.PERMISSION_VIEW, (User) getUser( ) ) )
+        {
+            throw new AccessDeniedException( UNAUTHORIZED );
+        }
         List<Blog> listBlogsVersions = BlogHome.getBlogsVersionsList( nId );
 
         UrlItem urlHistory = new UrlItem( JSP_MANAGE_BLOGS );
@@ -740,6 +744,8 @@ public class BlogJspBean extends ManageBlogJspBean
             AdminUser user = AdminUserService.getAdminUser( request );
             List<DocContent> listDocContent = _blogServiceSession.getDocContentFromSession(request.getSession(), user);
             String strAction = request.getParameter( PARAMETER_ACTION_BUTTON );
+            // the fields typed in the form first: the author, the dates and the version are set by the server after them
+            populate( _blog, request );
             _blog.setCreationDate( getSqlDate( ) );
             _blog.setUpdateDate( getSqlDate( ) );
             _blog.setUser( AdminUserService.getAdminUser( request ).getAccessCode( ) );
@@ -748,7 +754,6 @@ public class BlogJspBean extends ManageBlogJspBean
             _blog.setAttachedPortletId( 0 );
             _blog.setArchived( false );
             _blog.setDocContent( listDocContent );
-            populate( _blog, request );
             _blog.setDisplayToc( request.getParameter( PARAMETER_DISPLAY_TOC ) != null );
             _blog.setDisplayRelated( request.getParameter( PARAMETER_DISPLAY_RELATED ) != null );
 
@@ -1054,7 +1059,12 @@ public class BlogJspBean extends ManageBlogJspBean
             throw new AccessDeniedException( UNAUTHORIZED );
         }
 
-        int nIdBlog = Integer.parseInt( request.getParameter( PARAMETER_ID_BLOG ) );
+        int nIdBlog = NumberUtils.toInt( request.getParameter( PARAMETER_ID_BLOG ), -1 );
+        // a copy gives the content of the post: the permission to view it is needed
+        if ( !RBACService.isAuthorized( Blog.PROPERTY_RESOURCE_TYPE, String.valueOf( nIdBlog ), Blog.PERMISSION_VIEW, (User) getUser( ) ) )
+        {
+            throw new AccessDeniedException( UNAUTHORIZED );
+        }
         Blog blogToDuplicate = BlogService.getInstance( ).loadBlog( nIdBlog );
         if ( blogToDuplicate == null )
         {
@@ -1356,12 +1366,16 @@ public class BlogJspBean extends ManageBlogJspBean
      * @return The HTML form to update info
      */
     @View( VIEW_PREVIEW_BLOG )
-    public String getPreviewBlog( HttpServletRequest request )
+    public String getPreviewBlog( HttpServletRequest request ) throws AccessDeniedException
     {
         int nId = NumberUtils.toInt( request.getParameter( PARAMETER_ID_BLOG ), -1 );
         if ( nId < 0 )
         {
             return redirectBlogNotFound( request );
+        }
+        if ( !RBACService.isAuthorized( Blog.PROPERTY_RESOURCE_TYPE, String.valueOf( nId ), Blog.PERMISSION_VIEW, (User) getUser( ) ) )
+        {
+            throw new AccessDeniedException( UNAUTHORIZED );
         }
         String strVersion = request.getParameter( PARAMETER_VERSION_BLOG );
         int nVersion = -1;
@@ -1407,12 +1421,16 @@ public class BlogJspBean extends ManageBlogJspBean
      * @return The HTML form to update info
      */
     @View( VIEW_DIFF_BLOG )
-    public String getDiffBlog( HttpServletRequest request )
+    public String getDiffBlog( HttpServletRequest request ) throws AccessDeniedException
     {
         int nId = NumberUtils.toInt( request.getParameter( PARAMETER_ID_BLOG ), -1 );
         if ( nId < 0 )
         {
             return redirectBlogNotFound( request );
+        }
+        if ( !RBACService.isAuthorized( Blog.PROPERTY_RESOURCE_TYPE, String.valueOf( nId ), Blog.PERMISSION_VIEW, (User) getUser( ) ) )
+        {
+            throw new AccessDeniedException( UNAUTHORIZED );
         }
         String strVersion = request.getParameter( PARAMETER_VERSION_BLOG );
         int nVersion = -1;

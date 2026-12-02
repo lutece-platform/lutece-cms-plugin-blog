@@ -92,7 +92,10 @@ public class BlogDiffRenderTest extends LuteceTestCase
         BlogHome.createVersion( _blog );
 
         MockHttpServletRequest request = new MockHttpServletRequest( );
-        AdminUserUtils.registerAdminUserWithRight( request, new AdminUser( ), RIGHT_BLOG_MANAGEMENT );
+        // the diff of the versions needs the permission to view the post
+        AdminUser user = new AdminUser( );
+        user.setRoles( java.util.Map.of( "blog_resources", new fr.paris.lutece.portal.business.rbac.RBACRole( "blog_resources", "blog_resources" ) ) );
+        AdminUserUtils.registerAdminUserWithRight( request, user, RIGHT_BLOG_MANAGEMENT );
         _bean.init( request, RIGHT_BLOG_MANAGEMENT );
         request.setParameter( "id", String.valueOf( _blog.getId( ) ) );
         request.setParameter( "blog_version", String.valueOf( _blog.getVersion( ) ) );
