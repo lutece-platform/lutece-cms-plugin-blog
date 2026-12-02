@@ -12,7 +12,6 @@ import fr.paris.lutece.portal.service.rbac.RBACService;
 import fr.paris.lutece.portal.service.security.ISecurityTokenService;
 import fr.paris.lutece.portal.service.security.SecurityTokenService;
 import fr.paris.lutece.portal.service.template.AppTemplateService;
-import fr.paris.lutece.portal.service.user.AdminUserResourceIdService;
 import fr.paris.lutece.portal.web.dashboard.AdminDashboardJspBean;
 import fr.paris.lutece.util.html.HtmlTemplate;
 import org.apache.commons.lang3.StringUtils;
@@ -24,6 +23,7 @@ import java.util.Map;
 
 public class BlogAdminDashboardComponent extends AdminDashboardComponent
 {
+    private static final String RIGHT_MANAGE_BLOG = "BLOG_MANAGEMENT";
     public static final String ANCHOR_ADMIN_DASHBOARDS = "blogAdminDashboard";
     private static final String TEMPLATE_ADMIN_DASHBOARD = "admin/plugins/blog/dashboard/blog_adminDashboard.html";
     private static final String MARK_LIST_EDITORS_BACK_OFFICE = "listEditorsBackOffice";
@@ -34,8 +34,8 @@ public class BlogAdminDashboardComponent extends AdminDashboardComponent
     @Override
     public String getDashboardData( AdminUser user, HttpServletRequest request )
     {
-        if ( !RBACService.isAuthorized( Blog.PROPERTY_RESOURCE_TYPE, RBAC.WILDCARD_RESOURCES_ID,
-                AdminUserResourceIdService.PERMISSION_MANAGE_ADVANCED_PARAMETERS, (User) user ) )
+        if ( !user.checkRight( RIGHT_MANAGE_BLOG ) || !RBACService.isAuthorized( Blog.PROPERTY_RESOURCE_TYPE, RBAC.WILDCARD_RESOURCES_ID,
+                Blog.PERMISSION_MANAGE_ADVANCED_PARAMETERS, (User) user ) )
         {
             return StringUtils.EMPTY;
         }

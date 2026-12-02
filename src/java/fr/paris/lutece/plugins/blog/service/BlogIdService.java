@@ -54,6 +54,7 @@ public class BlogIdService extends ResourceIdService
     private static final String PROPERTY_LABEL_DELETE = "blog.rbac.blog.permission.delete";
     private static final String PROPERTY_LABEL_PUBLISH = "blog.rbac.blog.permission.publish";
     private static final String PROPERTY_LABEL_ARCHIVE = "blog.rbac.blog.permission.archive";
+    private static final String PROPERTY_LABEL_MANAGE_ADVANCED_PARAMETERS = "blog.rbac.blog.permission.manageAdvancedParameters";
 
     @Override
     public void register( )
@@ -93,6 +94,11 @@ public class BlogIdService extends ResourceIdService
         p = new Permission( );
         p.setPermissionKey( Blog.PERMISSION_ARCHIVE);
         p.setPermissionTitleKey( PROPERTY_LABEL_ARCHIVE );
+        rt.registerPermission( p );
+
+        p = new Permission( );
+        p.setPermissionKey( Blog.PERMISSION_MANAGE_ADVANCED_PARAMETERS );
+        p.setPermissionTitleKey( PROPERTY_LABEL_MANAGE_ADVANCED_PARAMETERS );
         rt.registerPermission( p );
 
         // for all permissions
