@@ -59,7 +59,10 @@ import fr.paris.lutece.plugins.blog.business.portlet.PortletOrder;
 import fr.paris.lutece.plugins.blog.service.BlogService;
 import fr.paris.lutece.plugins.blog.service.PublishingService;
 import fr.paris.lutece.plugins.blog.service.docsearch.BlogSearchService;
+import fr.paris.lutece.plugins.blog.business.Blog;
 import fr.paris.lutece.portal.business.portlet.Portlet;
+import fr.paris.lutece.portal.service.admin.AccessDeniedException;
+import fr.paris.lutece.portal.service.util.AppLogService;
 import fr.paris.lutece.portal.business.portlet.PortletHome;
 import fr.paris.lutece.portal.business.portlet.PortletType;
 import fr.paris.lutece.portal.service.i18n.I18nService;
@@ -88,6 +91,7 @@ import fr.paris.lutece.portal.web.util.LocalizedPaginator;
 @Controller( controllerJsp = "ManagePublicationBlogs.jsp", controllerPath = "jsp/admin/plugins/blog/", right = "BLOG_MANAGEMENT", securityTokenEnabled = true )
 public class BlogPublicationJspBean extends BlogJspBean
 {
+    private static final String UNAUTHORIZED_PUBLICATION = "Unauthorized publication";
 
     private static final long serialVersionUID = -2768032240064881165L;
     private static final String TEMPLATE_PUBLICATION_HTMLDOC = "/admin/plugins/blog/publication_blog.html";
@@ -238,9 +242,21 @@ public class BlogPublicationJspBean extends BlogJspBean
      * @throws ParseException
      */
     @Action( ACTION_PUBLISHE_DOCUMENT )
-    public String doPublishDocument( HttpServletRequest request ) throws ParseException
+    public String doPublishDocument( HttpServletRequest request ) throws ParseException, AccessDeniedException
     {
+        _blogPublication = ( _blogPublication != null ) ? _blogPublication : new BlogPublication( );
         populateBlogPublication( _blogPublication, request );
+
+        // the permission to publish the post, not archived, in a portlet the screen offers to the user
+        Blog blogToPublish = BlogService.getInstance( ).findByPrimaryKeyWithoutBinaries( _blogPublication.getIdBlog( ) );
+        if ( blogToPublish == null || blogToPublish.isArchived( ) || !isPublishAllowed( blogToPublish.getId( ) )
+                || getListAuthorizedDocumentListPortlets( blogToPublish.getId( ), new PortletOrder( ), null ).stream( )
+                        .noneMatch( item -> String.valueOf( _blogPublication.getIdPortlet( ) ).equals( item.getCode( ) ) ) )
+        {
+            AppLogService.info( "Blog publication refused: user {}, post {}, portlet {}", getUser( ).getAccessCode( ), _blogPublication.getIdBlog( ),
+                    _blogPublication.getIdPortlet( ) );
+            throw new AccessDeniedException( UNAUTHORIZED_PUBLICATION );
+        }
 
         if ( _blogPublication.getDateBeginPublishing( ) == null )
         {
@@ -273,10 +289,21 @@ public class BlogPublicationJspBean extends BlogJspBean
      * @return view manage blog publication
      */
     @Action( value = ACTION_UNPUBLISHE_DOCUMENT, securityTokenAction = ACTION_PUBLISHE_DOCUMENT )
-    public String doUnPublishDocument( HttpServletRequest request )
+    public String doUnPublishDocument( HttpServletRequest request ) throws AccessDeniedException
     {
         _blogPublication = new BlogPublication( );
         populate( _blogPublication, request );
+
+        // the permission to publish the post, and to manage the portlet it is removed from
+        Portlet portlet = PortletHome.findByPrimaryKey( _blogPublication.getIdPortlet( ) );
+        if ( !isPublishAllowed( _blogPublication.getIdBlog( ) ) || ( portlet != null && ( !_portletService.isAuthorized( portlet, getUser( ) )
+                || !RBACService.isAuthorized( PortletType.RESOURCE_TYPE, portlet.getPortletTypeId( ), PortletResourceIdService.PERMISSION_MANAGE,
+                        (User) getUser( ) ) ) ) )
+        {
+            AppLogService.info( "Blog unpublication refused: user {}, post {}, portlet {}", getUser( ).getAccessCode( ), _blogPublication.getIdBlog( ),
+                    _blogPublication.getIdPortlet( ) );
+            throw new AccessDeniedException( UNAUTHORIZED_PUBLICATION );
+        }
 
         BlogPublicationHome.remove( _blogPublication.getIdBlog( ), _blogPublication.getIdPortlet( ) );
         _blog = BlogService.getInstance( ).findByPrimaryKeyWithoutBinaries( _blogPublication.getIdBlog( ) );
@@ -288,6 +315,18 @@ public class BlogPublicationJspBean extends BlogJspBean
 
         return getManageBlogPublication( request );
 
+    }
+
+    /**
+     * Tells whether the current user holds the permission to publish a post
+     *
+     * @param nIdBlog
+     *            the post
+     * @return true if the user may publish or unpublish the post
+     */
+    private boolean isPublishAllowed( int nIdBlog )
+    {
+        return nIdBlog > 0 && RBACService.isAuthorized( Blog.PROPERTY_RESOURCE_TYPE, String.valueOf( nIdBlog ), Blog.PERMISSION_PUBLISH, (User) getUser( ) );
     }
 
     /**
