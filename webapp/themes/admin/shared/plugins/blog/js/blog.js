@@ -2,8 +2,18 @@ const typeWarning = 'warning'
 const typeDanger = 'danger'
 let defaultImgFileType='file-x'
 
+/*
+ * The AJAX requests of the post screen change the session or the database: sent by POST, with the token of the session
+ * (blogAjaxToken, written by the page) in a header that a page of another site cannot send
+ */
+function blogAjaxFetch( url, options = {} ) {
+	const headers = new Headers( options.headers || {} );
+	headers.set( 'X-Blog-Token', ( typeof blogAjaxToken !== 'undefined' ) ? blogAjaxToken : '' );
+	return fetch( url, { ...options, method: 'POST', headers } );
+}
+
 async function doAddTag( idTag, tgName, blogId ) {
-	const response = await fetch( `${baseUrl}jsp/admin/plugins/blog/DoAddTag.jsp?action=addTag&tag_doc=${encodeURIComponent( idTag )}&tag_name=${encodeURIComponent( tgName )}&id=${blogId}` );
+	const response = await blogAjaxFetch( `${baseUrl}jsp/admin/plugins/blog/DoAddTag.jsp?action=addTag&tag_doc=${encodeURIComponent( idTag )}&tag_name=${encodeURIComponent( tgName )}&id=${blogId}` );
 	if ( !response.ok ) {
 		setBlogToast( typeDanger , labelError, response.statusText )		
 	} else {
@@ -27,7 +37,7 @@ async function doAddTag( idTag, tgName, blogId ) {
 }
 
 async function doDeleteTag( idTag, tgName, blogId ){
-	const response = await fetch( `${baseUrl}jsp/admin/plugins/blog/DoDeleteTag.jsp?tagAction=removeTag&tag_doc=${idTag}&id=${blogId}` );
+	const response = await blogAjaxFetch( `${baseUrl}jsp/admin/plugins/blog/DoDeleteTag.jsp?tagAction=removeTag&tag_doc=${idTag}&id=${blogId}` );
 	if (!response.ok) {
 		setBlogToast( typeDanger , labelError, response.statusText )	
 	} else {
@@ -51,7 +61,7 @@ async function doDeleteTag( idTag, tgName, blogId ){
 }
 
 async function doUpdatePriorityTag( idTag, action, blogId ){
-	const response = await fetch( `${baseUrl}jsp/admin/plugins/blog/DoUpdatePriority.jsp?tagAction=${action}&tag_doc=${idTag}&id=${blogId}` );
+	const response = await blogAjaxFetch( `${baseUrl}jsp/admin/plugins/blog/DoUpdatePriority.jsp?tagAction=${action}&tag_doc=${idTag}&id=${blogId}` );
 	if (!response.ok) {
 		setBlogToast( typeDanger , labelError, response.statusText )	
 	} else {
@@ -277,7 +287,7 @@ async function doAddContent( fileName, result, fileType, idBlog ){
 	}
 
 	// Make a POST request with the FormData object
-	const response = await fetch(`${baseUrl}jsp/admin/plugins/blog/DoCreateImage.jsp?action=addContent`, {
+	const response = await blogAjaxFetch(`${baseUrl}jsp/admin/plugins/blog/DoCreateImage.jsp?action=addContent`, {
 		method: 'POST',
 		datatype : 'multipart/form-data',
 		body: formData,
@@ -366,10 +376,10 @@ function insertIntoCoreEditor( html ) {
 async function doDeleteContent( idContent, idBlog ) {
 	 let response;
 	if(idBlog !== undefined && idBlog !== null && idBlog !== '' && idBlog !== 0) {
-		response = await fetch(`${baseUrl}jsp/admin/plugins/blog/DoDeleteImage.jsp?action=removeContent&idContent=${idContent}&id=${idBlog}`);
+		response = await blogAjaxFetch(`${baseUrl}jsp/admin/plugins/blog/DoDeleteImage.jsp?action=removeContent&idContent=${idContent}&id=${idBlog}`);
 	}
 	else {
-		response = await fetch(`${baseUrl}jsp/admin/plugins/blog/DoDeleteImage.jsp?action=removeContent&idContent=${idContent}`);
+		response = await blogAjaxFetch(`${baseUrl}jsp/admin/plugins/blog/DoDeleteImage.jsp?action=removeContent&idContent=${idContent}`);
 	}
 	if ( !response.ok ) {
 		setBlogToast( typeDanger , labelError, response.status )	
@@ -395,7 +405,7 @@ async function doUpdateContentType( idContent, idTypeContent, idBlog ) {
 	if ( idBlog !== undefined && idBlog !== null && idBlog !== '' && idBlog !== 0 ) {
 		formData.append( 'id', idBlog );
 	}
-	const response = await fetch( `${baseUrl}jsp/admin/plugins/blog/DoUpdateContentType.jsp?action=updateContentType`, {
+	const response = await blogAjaxFetch( `${baseUrl}jsp/admin/plugins/blog/DoUpdateContentType.jsp?action=updateContentType`, {
 		method: 'POST',
 		body: formData,
 		cache: 'no-cache',
@@ -417,7 +427,7 @@ async function doUpdateContentType( idContent, idTypeContent, idBlog ) {
 }
 
 async function doUpdatePriorityContent( idContent, action, idBlog ){
-	const response = await fetch( `${baseUrl}jsp/admin/plugins/blog/DoUpdatePriorityContent.jsp?contentAction=${action}&idContent=${idContent}&id=${idBlog}` );
+	const response = await blogAjaxFetch( `${baseUrl}jsp/admin/plugins/blog/DoUpdatePriorityContent.jsp?contentAction=${action}&idContent=${idContent}&id=${idBlog}` );
 	if ( !response.ok ) {
 		setBlogToast( typeDanger , labelError, response.status )	
 	} else {

@@ -109,6 +109,9 @@ import fr.paris.lutece.portal.service.resource.ExtendableResourceRemovalListener
 import fr.paris.lutece.portal.service.template.HtmlMarkup;
 import fr.paris.lutece.portal.service.upload.MultipartItem;
 import fr.paris.lutece.portal.service.util.AppLogService;
+import fr.paris.lutece.portal.web.LocalVariables;
+import fr.paris.lutece.plugins.blog.service.BlogAjaxTokenService;
+import jakarta.servlet.http.HttpServletResponse;
 import fr.paris.lutece.portal.service.util.AppPathService;
 import fr.paris.lutece.portal.service.util.AppPropertiesService;
 import fr.paris.lutece.portal.util.mvc.admin.annotations.Controller;
@@ -120,6 +123,7 @@ import fr.paris.lutece.portal.web.upload.MultipartHttpServletRequest;
 import fr.paris.lutece.portal.web.util.LocalizedPaginator;
 import fr.paris.lutece.util.ReferenceList;
 import fr.paris.lutece.util.html.AbstractPaginator;
+import fr.paris.lutece.util.json.ErrorJsonResponse;
 import fr.paris.lutece.util.json.JsonResponse;
 import fr.paris.lutece.util.json.JsonUtil;
 import fr.paris.lutece.util.sort.AttributeComparator;
@@ -304,6 +308,8 @@ public class BlogJspBean extends ManageBlogJspBean
     protected static final String MARK_ACTUAL_BLOG_VERSION = "actual_blog_version";
 
     public static final String CONSTANT_DUPLICATE_BLOG_NAME = "Copie de ";
+    private static final String RIGHT_MANAGE_BLOG = "BLOG_MANAGEMENT";
+    private static final String RESPONSE_ACCESS_DENIED = "ACCESS_DENIED";
 
     private static final String RESPONSE_BLOG_LOCKED = "BLOG_LOCKED";
     private static final String RESPONSE_SUCCESS = "SUCCESS";
@@ -711,6 +717,7 @@ public class BlogJspBean extends ManageBlogJspBean
         model.put( MARK_LIST_TAG, tagList );
         model.put( MARK_WEBAPP_URL, AppPathService.getBaseUrl( request ) );
         model.put( MARK_USE_UPLOAD_IMAGE_PLUGIN, Boolean.parseBoolean( useCropImage ) );
+        model.put( BlogAjaxTokenService.MARK_AJAX_TOKEN, BlogAjaxTokenService.getToken( request ) );
         fillEditorParameters( model );
 
         return getPage( PROPERTY_PAGE_TITLE_CREATE_BLOG, TEMPLATE_CREATE_BLOG, model );
@@ -783,7 +790,12 @@ public class BlogJspBean extends ManageBlogJspBean
     public String doAddTag( HttpServletRequest request )
     {
         String strIdTag = request.getParameter( PARAMETER_TAG );
-        int nIdBlog = Integer.parseInt( request.getParameter( PARAMETER_ID_BLOG ) );
+        int nIdBlog = NumberUtils.toInt( request.getParameter( PARAMETER_ID_BLOG ), -1 );
+        String strRefused = checkAjaxRequest( request, nIdBlog );
+        if ( strRefused != null )
+        {
+            return strRefused;
+        }
         String nIdSession = request.getSession( ).getId( );
         _blog = _blogServiceSession.getBlogFromSession( request.getSession( ), nIdBlog );
         if ( _blog == null )
@@ -828,7 +840,12 @@ public class BlogJspBean extends ManageBlogJspBean
     public String doRemoveTag( HttpServletRequest request )
     {
         String strIdTag = request.getParameter( PARAMETER_TAG );
-        int nIdBlog = Integer.parseInt( request.getParameter( PARAMETER_ID_BLOG ) );
+        int nIdBlog = NumberUtils.toInt( request.getParameter( PARAMETER_ID_BLOG ), -1 );
+        String strRefused = checkAjaxRequest( request, nIdBlog );
+        if ( strRefused != null )
+        {
+            return strRefused;
+        }
         String nIdSession = request.getSession( ).getId( );
         _blog = _blogServiceSession.getBlogFromSession( request.getSession( ), nIdBlog );
         if ( _blog == null )
@@ -883,7 +900,12 @@ public class BlogJspBean extends ManageBlogJspBean
 
         String strIdTag = request.getParameter( PARAMETER_TAG );
         String strAction = request.getParameter( PARAMETER_TAG_ACTION );
-        int nIdBlog = Integer.parseInt( request.getParameter( PARAMETER_ID_BLOG ) );
+        int nIdBlog = NumberUtils.toInt( request.getParameter( PARAMETER_ID_BLOG ), -1 );
+        String strRefused = checkAjaxRequest( request, nIdBlog );
+        if ( strRefused != null )
+        {
+            return strRefused;
+        }
         String nIdSession = request.getSession( ).getId( );
         _blog = _blogServiceSession.getBlogFromSession( request.getSession( ), nIdBlog );
         if ( _blog == null )
@@ -1186,6 +1208,7 @@ public class BlogJspBean extends ManageBlogJspBean
         model.put( MARK_USE_UPLOAD_IMAGE_PLUGIN, Boolean.parseBoolean( useCropImage ) );
         model.put( MARK_WEBAPP_URL, AppPathService.getBaseUrl( request ) );
         model.put(BlogParameterService.MARK_DEFAULT_NUMBER_MANDATORY_TAGS, BlogParameterService.getInstance().getNumberMandatoryTags() );
+        model.put( BlogAjaxTokenService.MARK_AJAX_TOKEN, BlogAjaxTokenService.getToken( request ) );
         fillEditorParameters( model );
 
         ExtendableResourcePluginActionManager.fillModel( request, getUser( ), model, String.valueOf( nId ), Blog.PROPERTY_RESOURCE_TYPE );
@@ -1291,7 +1314,16 @@ public class BlogJspBean extends ManageBlogJspBean
             else
             {
                 _blog.setVersion( latestVersionBlog.getVersion( ) + 1 );
-                BlogService.getInstance( ).updateBlog( _blog, _blog.getDocContent( ) );
+                if ( isOnline( nId ) && !RBACService.isAuthorized( Blog.PROPERTY_RESOURCE_TYPE, strId, Blog.PERMISSION_PUBLISH, (User) getUser( ) ) )
+                {
+                    // the files and the tags of a post online are not versioned: they are changed with the permission to publish only
+                    _blog.setTag( latestVersionBlog.getTag( ) );
+                    BlogService.getInstance( ).updateBlog( _blog, null );
+                }
+                else
+                {
+                    BlogService.getInstance( ).updateBlog( _blog, _blog.getDocContent( ) );
+                }
                 _blog = latestVersionBlog;
                 _blog.setVersion( latestVersionBlog.getVersion( ) + 1 );
                 BlogHome.update( _blog );
@@ -1489,7 +1521,12 @@ public class BlogJspBean extends ManageBlogJspBean
         int nIdBlog = 0;
         if( request.getParameter( PARAMETER_ID_BLOG ) != null && !request.getParameter( PARAMETER_ID_BLOG ).equals( "0" ) )
         {
-            nIdBlog = Integer.parseInt( request.getParameter( PARAMETER_ID_BLOG ) );
+            nIdBlog = NumberUtils.toInt( request.getParameter( PARAMETER_ID_BLOG ), -1 );
+        }
+        String strRefused = checkAjaxRequest( request, nIdBlog );
+        if ( strRefused != null )
+        {
+            return strRefused;
         }
         if( nIdBlog != 0 )
         {
@@ -1582,7 +1619,12 @@ public class BlogJspBean extends ManageBlogJspBean
         String nIdSession = request.getSession( ).getId( );
         if( request.getParameter( PARAMETER_ID_BLOG ) != null && !request.getParameter( PARAMETER_ID_BLOG ).equals( "0" ) )
         {
-            nIdBlog = Integer.parseInt( request.getParameter( PARAMETER_ID_BLOG ) );
+            nIdBlog = NumberUtils.toInt( request.getParameter( PARAMETER_ID_BLOG ), -1 );
+        }
+        String strRefused = checkAjaxRequest( request, nIdBlog );
+        if ( strRefused != null )
+        {
+            return strRefused;
         }
         if( nIdBlog != 0 )
         {
@@ -1651,7 +1693,12 @@ public class BlogJspBean extends ManageBlogJspBean
         String nIdSession = request.getSession( ).getId( );
         if( request.getParameter( PARAMETER_ID_BLOG ) != null && !request.getParameter( PARAMETER_ID_BLOG ).equals( "0" ) )
         {
-            nIdBlog = Integer.parseInt( request.getParameter( PARAMETER_ID_BLOG ) );
+            nIdBlog = NumberUtils.toInt( request.getParameter( PARAMETER_ID_BLOG ), -1 );
+        }
+        String strRefused = checkAjaxRequest( request, nIdBlog );
+        if ( strRefused != null )
+        {
+            return strRefused;
         }
         if( nIdBlog != 0 )
         {
@@ -1737,7 +1784,12 @@ public class BlogJspBean extends ManageBlogJspBean
         int nIdBlog = 0;
         if( request.getParameter( PARAMETER_ID_BLOG ) != null && !request.getParameter( PARAMETER_ID_BLOG ).equals( "0" ) )
         {
-            nIdBlog = Integer.parseInt( request.getParameter( PARAMETER_ID_BLOG ) );
+            nIdBlog = NumberUtils.toInt( request.getParameter( PARAMETER_ID_BLOG ), -1 );
+        }
+        String strRefused = checkAjaxRequest( request, nIdBlog );
+        if ( strRefused != null )
+        {
+            return strRefused;
         }
 
         if( nIdBlog != 0 ) {
@@ -1842,6 +1894,61 @@ public class BlogJspBean extends ManageBlogJspBean
 
         }
         return blogList;
+    }
+
+    /**
+     * Checks an AJAX request of the edition of a post (attachments, tags): the right of the blogs, the request sent by POST with the token of the
+     * session, the permission to create a post (new post) or to modify it; the attachments and the tags of a post online are changed with the
+     * permission to publish it only, as they are not versioned.
+     *
+     * @param request
+     *            the request
+     * @param nIdBlog
+     *            the id of the post, 0 for a post being created
+     * @return null if the request is allowed, otherwise the JSON of the refusal
+     */
+    private String checkAjaxRequest( HttpServletRequest request, int nIdBlog )
+    {
+        AdminUser user = AdminUserService.getAdminUser( request );
+        boolean bAllowed = ( user != null ) && user.checkRight( RIGHT_MANAGE_BLOG ) && BlogAjaxTokenService.isValid( request ) && ( nIdBlog >= 0 );
+
+        if ( bAllowed && ( nIdBlog == 0 ) )
+        {
+            bAllowed = RBACService.isAuthorized( Blog.PROPERTY_RESOURCE_TYPE, RBAC.WILDCARD_RESOURCES_ID, Blog.PERMISSION_CREATE, (User) user );
+        }
+        else
+            if ( bAllowed )
+            {
+                String strIdBlog = String.valueOf( nIdBlog );
+                bAllowed = RBACService.isAuthorized( Blog.PROPERTY_RESOURCE_TYPE, strIdBlog, Blog.PERMISSION_MODIFY, (User) user )
+                        && ( !isOnline( nIdBlog ) || RBACService.isAuthorized( Blog.PROPERTY_RESOURCE_TYPE, strIdBlog, Blog.PERMISSION_PUBLISH, (User) user ) );
+            }
+
+        if ( bAllowed )
+        {
+            return null;
+        }
+
+        AppLogService.info( "Blog AJAX request refused: user {}, post {}, {} {}", ( user != null ) ? user.getAccessCode( ) : null, nIdBlog,
+                request.getMethod( ), request.getRequestURI( ) );
+        HttpServletResponse response = LocalVariables.getResponse( );
+        if ( response != null )
+        {
+            response.setStatus( HttpServletResponse.SC_FORBIDDEN );
+        }
+        return JsonUtil.buildJsonResponse( new ErrorJsonResponse( RESPONSE_ACCESS_DENIED ) );
+    }
+
+    /**
+     * Tells whether a post is online: published, or to be published, in a portlet
+     *
+     * @param nIdBlog
+     *            the id of the post
+     * @return true if the post has a publication
+     */
+    private static boolean isOnline( int nIdBlog )
+    {
+        return !BlogPublicationHome.getDocPublicationByIdDoc( nIdBlog ).isEmpty( );
     }
 
     /**
