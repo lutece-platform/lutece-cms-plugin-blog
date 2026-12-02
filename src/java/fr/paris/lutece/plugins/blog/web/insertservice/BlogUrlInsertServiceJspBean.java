@@ -43,6 +43,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import org.apache.commons.lang3.StringUtils;
 
 import fr.paris.lutece.plugins.blog.business.Blog;
+import fr.paris.lutece.portal.service.admin.AccessDeniedException;
 import fr.paris.lutece.plugins.blog.service.BlogService;
 import fr.paris.lutece.plugins.blog.utils.BlogUtils;
 
@@ -68,8 +69,9 @@ public class BlogUrlInsertServiceJspBean extends AbstractBlogInsertServiceJspBea
      * {@inheritDoc}
      */
     @Override
-    public String doSearchBlogLink( HttpServletRequest request )
+    public String doSearchBlogLink( HttpServletRequest request ) throws AccessDeniedException
     {
+        checkAccess( request );
         List<Integer> blogIdsList = getBlogIdsWithFilter( request );
         // List of Blog object returned to the user
         List<Blog> blogResultList = new ArrayList<>( );
@@ -79,7 +81,7 @@ public class BlogUrlInsertServiceJspBean extends AbstractBlogInsertServiceJspBea
             // Only get the content of the blog without any of their attached document
             Blog blog = BlogService.getInstance( ).findByPrimaryKeyWithoutBinaries( blogId );
             // Get the blogs which have a URL value
-            if ( blog != null && StringUtils.isNotBlank( blog.getUrl( ) ) )
+            if ( isBlogOffered( blog, request ) && StringUtils.isNotBlank( blog.getUrl( ) ) )
             {
                 blogResultList.add( blog );
             }
@@ -98,5 +100,14 @@ public class BlogUrlInsertServiceJspBean extends AbstractBlogInsertServiceJspBea
     {
         return BlogUtils.buildCustomBlogLink( blog.getUrl( ), StringUtils.isEmpty( customlinkText ) ? blog.getName( ) : customlinkText, customLinkTitle,
                 targetedWindow );
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    protected String getInsertServiceId( )
+    {
+        return "blog_insert_service";
     }
 }

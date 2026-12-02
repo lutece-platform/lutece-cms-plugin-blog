@@ -51,7 +51,16 @@ import fr.paris.lutece.plugins.blog.business.insertservice.BlogLinkPOJO;
 import fr.paris.lutece.plugins.blog.service.BlogService;
 import fr.paris.lutece.plugins.blog.service.docsearch.BlogSearchService;
 import fr.paris.lutece.plugins.blog.utils.BlogUtils;
+import fr.paris.lutece.api.user.User;
+import fr.paris.lutece.plugins.blog.service.BlogVisibilityService;
+import fr.paris.lutece.portal.business.user.AdminUser;
+import fr.paris.lutece.portal.service.admin.AccessDeniedException;
 import fr.paris.lutece.portal.service.admin.AdminUserService;
+import fr.paris.lutece.portal.service.insert.InsertResourceIdService;
+import fr.paris.lutece.portal.service.insert.InsertService;
+import fr.paris.lutece.portal.service.insert.InsertServiceManager;
+import fr.paris.lutece.portal.service.rbac.RBACService;
+import fr.paris.lutece.portal.web.insert.InsertServiceSelectorJspBean;
 import fr.paris.lutece.portal.service.template.AppTemplateService;
 import fr.paris.lutece.portal.web.insert.InsertServiceJspBean;
 import fr.paris.lutece.portal.web.insert.InsertServiceSelectionBean;
@@ -69,6 +78,7 @@ public abstract class AbstractBlogInsertServiceJspBean extends InsertServiceJspB
     private static final long serialVersionUID = 5418289952051358700L;
 
     // Templates
+    private static final String RIGHT_MANAGE_BLOG = "BLOG_MANAGEMENT";
     private static final String TEMPLATE_SELECT_BLOG_LINK = "admin/plugins/blog/insertservice/select_blog_link.html";
 
     // Parameters
@@ -142,8 +152,9 @@ public abstract class AbstractBlogInsertServiceJspBean extends InsertServiceJspB
      *            The http request
      * @return the link to display in the html code
      */
-    public String doInsertBlogLink( HttpServletRequest request )
+    public String doInsertBlogLink( HttpServletRequest request ) throws AccessDeniedException
     {
+        checkAccess( request );
         String strInput = request.getParameter( PARAMETER_INPUT );
 
         BlogLinkPOJO blogLinkContent = getSelectedBlogData( request );
@@ -221,7 +232,59 @@ public abstract class AbstractBlogInsertServiceJspBean extends InsertServiceJspB
      *            The http request
      * @return the HTML code to display the blogs that can be selected to create a link from
      */
-    public abstract String doSearchBlogLink( HttpServletRequest request );
+    public abstract String doSearchBlogLink( HttpServletRequest request ) throws AccessDeniedException;
+
+    /**
+     * The id of the insert service, as declared in the plugin file
+     *
+     * @return the id of the insert service
+     */
+    protected abstract String getInsertServiceId( );
+
+    /**
+     * Checks that the user may use the insert service, as the core checks it when it opens the service: the right of the link services and the
+     * permission USE on this service
+     *
+     * @param request
+     *            the request
+     * @throws AccessDeniedException
+     *             if the user may not use the service
+     */
+    protected void checkAccess( HttpServletRequest request ) throws AccessDeniedException
+    {
+        AdminUser user = AdminUserService.getAdminUser( request );
+        InsertService insertService = InsertServiceManager.getInsertService( getInsertServiceId( ) );
+        if ( user == null || !user.checkRight( InsertServiceSelectorJspBean.RIGHT_MANAGE_LINK_SERVICE ) || insertService == null
+                || !RBACService.isAuthorized( insertService, InsertResourceIdService.PERMISSION_USE, user ) )
+        {
+            throw new AccessDeniedException( "Unauthorized use of the insert service " + getInsertServiceId( ) );
+        }
+    }
+
+    /**
+     * Tells whether a post found by the search is offered to the user: a manager of the blogs who may view the post gets every post, another
+     * user the posts published on the site only
+     *
+     * @param blog
+     *            the post
+     * @param request
+     *            the request
+     * @return true if the post may be listed
+     */
+    protected boolean isBlogOffered( Blog blog, HttpServletRequest request )
+    {
+        if ( blog == null )
+        {
+            return false;
+        }
+        AdminUser user = AdminUserService.getAdminUser( request );
+        if ( user != null && user.checkRight( RIGHT_MANAGE_BLOG )
+                && RBACService.isAuthorized( Blog.PROPERTY_RESOURCE_TYPE, String.valueOf( blog.getId( ) ), Blog.PERMISSION_VIEW, (User) user ) )
+        {
+            return true;
+        }
+        return BlogVisibilityService.isBlogVisible( blog, request );
+    }
 
     /**
      * Create an HTML link to reach the URL of the specified blog post

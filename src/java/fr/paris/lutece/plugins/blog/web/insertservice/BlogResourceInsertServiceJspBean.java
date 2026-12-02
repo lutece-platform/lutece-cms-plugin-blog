@@ -43,6 +43,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import org.apache.commons.collections.CollectionUtils;
 
 import fr.paris.lutece.plugins.blog.business.Blog;
+import fr.paris.lutece.portal.service.admin.AccessDeniedException;
 import fr.paris.lutece.plugins.blog.business.insertservice.BlogLinkPOJO;
 import fr.paris.lutece.plugins.blog.service.BlogService;
 import fr.paris.lutece.plugins.blog.utils.BlogUtils;
@@ -78,8 +79,9 @@ public class BlogResourceInsertServiceJspBean extends AbstractBlogInsertServiceJ
      * {@inheritDoc}
      */
     @Override
-    public String doSearchBlogLink( HttpServletRequest request )
+    public String doSearchBlogLink( HttpServletRequest request ) throws AccessDeniedException
     {
+        checkAccess( request );
         List<Integer> blogIdsList = getBlogIdsWithFilter( request );
         // List of Blog object returned to the user
         List<Blog> blogResultList = new ArrayList<>( );
@@ -88,7 +90,7 @@ public class BlogResourceInsertServiceJspBean extends AbstractBlogInsertServiceJ
         {
             Blog blog = BlogService.getInstance( ).loadBlog( blogId );
             // Check if the specified blog exists and contains any document
-            if ( blog != null && CollectionUtils.isNotEmpty( blog.getDocContent( ) ) )
+            if ( isBlogOffered( blog, request ) && CollectionUtils.isNotEmpty( blog.getDocContent( ) ) )
             {
                 blogResultList.add( blog );
             }
@@ -103,8 +105,9 @@ public class BlogResourceInsertServiceJspBean extends AbstractBlogInsertServiceJ
      * {@inheritDoc}
      */
     @Override
-    public String doInsertBlogLink( HttpServletRequest request )
+    public String doInsertBlogLink( HttpServletRequest request ) throws AccessDeniedException
     {
+        checkAccess( request );
         String strInput = request.getParameter( PARAMETER_INPUT );
 
         // Retrieve the specified values (url, text...) for the link being created
@@ -169,5 +172,14 @@ public class BlogResourceInsertServiceJspBean extends AbstractBlogInsertServiceJ
     protected String buildBlogLink( Blog blog, String customlinkText, String customLinkTitle, String targetedWindow )
     {
         return null;
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    protected String getInsertServiceId( )
+    {
+        return "blog_resource_insert_service";
     }
 }

@@ -43,6 +43,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import org.apache.commons.lang3.StringUtils;
 
 import fr.paris.lutece.plugins.blog.business.Blog;
+import fr.paris.lutece.portal.service.admin.AccessDeniedException;
 import fr.paris.lutece.plugins.blog.service.BlogService;
 import fr.paris.lutece.plugins.blog.utils.BlogUtils;
 import fr.paris.lutece.portal.service.util.AppPathService;
@@ -71,8 +72,9 @@ public class BlogPortletInsertServiceJspBean extends AbstractBlogInsertServiceJs
      * {@inheritDoc}
      */
     @Override
-    public String doSearchBlogLink( HttpServletRequest request )
+    public String doSearchBlogLink( HttpServletRequest request ) throws AccessDeniedException
     {
+        checkAccess( request );
         List<Integer> blogIdsList = getBlogIdsWithFilter( request );
         // List of Blog object returned to the user
         List<Blog> blogResultList = new ArrayList<>( );
@@ -81,7 +83,7 @@ public class BlogPortletInsertServiceJspBean extends AbstractBlogInsertServiceJs
         {
             // Only get the content of the blog without any of their attached document
             Blog blog = BlogService.getInstance( ).findByPrimaryKeyWithoutBinaries( blogId );
-            if ( blog != null )
+            if ( isBlogOffered( blog, request ) )
             {
                 blogResultList.add( blog );
             }
@@ -105,5 +107,14 @@ public class BlogPortletInsertServiceJspBean extends AbstractBlogInsertServiceJs
 
         return BlogUtils.buildCustomBlogLink( url.getUrl( ), StringUtils.isEmpty( customlinkText ) ? blog.getName( ) : customlinkText, customLinkTitle,
                 targetedWindow );
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    protected String getInsertServiceId( )
+    {
+        return "blog_portlet_insert_service";
     }
 }
