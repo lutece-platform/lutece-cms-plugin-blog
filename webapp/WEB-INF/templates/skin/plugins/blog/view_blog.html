@@ -31,9 +31,10 @@
                         <@cTitle level=1 class='blog-title'>${blog.contentLabel}</@cTitle>
                         <@cText class='blog-lede'>${blog.description!}</@cText>
                         <@cBlock class='blog-author'>
-                            <@cBlock class='blog-author__avatar' params={"aria-hidden": "true"}>${blog.userCreator[0]?upper_case!}</@cBlock>
+                            <#-- The name of the author: never his access code, which is his back office login -->
+                            <#assign blogAuthor=blog.authorDisplayName! />
+                            <@cBlock class='blog-author__avatar' params={"aria-hidden": "true"}><#if blogAuthor?has_content>${blogAuthor[0]?upper_case}</#if></@cBlock>
                             <@cBlock>
-                                <#assign blogAuthor=blog.userCreator />
                                 <#assign blogAuthorRole='' />
                                 <#assign creator = blog.userCreatorInfos!>
                                 <#if creator?? && creator?has_content>
@@ -41,7 +42,6 @@
                                     <#if creatorFields?? && creatorFields?size gt 0>
                                        <#list creatorFields as field>
                                            <#if field.attribute??>
-                                             <#if field.attribute.title='blog_author_title'><#assign blogAuthor = field.value!></#if>
                                              <#if field.attribute.title='blog_author_role'><#assign blogAuthorRole = field.value!></#if>
                                            </#if>
                                         </#list>

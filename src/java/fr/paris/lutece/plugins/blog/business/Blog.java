@@ -57,6 +57,7 @@ import fr.paris.lutece.util.ReferenceItem;
  */
 public class Blog extends ReferenceItem implements Serializable, IExtendableResource, RBACResource
 {
+    private static final String ATTRIBUTE_AUTHOR_TITLE = "blog_author_title";
     public static final String PROPERTY_RESOURCE_TYPE = "BLOG";
 
     private static final long serialVersionUID = 1L;
@@ -656,6 +657,41 @@ public class Blog extends ReferenceItem implements Serializable, IExtendableReso
         AdminUserFieldFilter filter = new AdminUserFieldFilter( );
         filter.setIdUser( user.getUserId( ) );
         return AdminUserFieldHome.findByFilter( filter );
+    }
+
+    /**
+     * The name of the author shown on the public pages: the attribute blog_author_title of the creator when it is set, otherwise his first and
+     * last names. Never the access code, which is the login of the back office.
+     *
+     * @return the name of the author, empty if the creator is unknown
+     */
+    public String getAuthorDisplayName( )
+    {
+        AdminUser user = getUserCreatorInfos( );
+        if ( user == null )
+        {
+            return "";
+        }
+        AdminUserFieldFilter filter = new AdminUserFieldFilter( );
+        filter.setIdUser( user.getUserId( ) );
+        for ( AdminUserField field : AdminUserFieldHome.findByFilter( filter ) )
+        {
+            if ( field.getAttribute( ) != null && ATTRIBUTE_AUTHOR_TITLE.equals( field.getAttribute( ).getTitle( ) ) && field.getValue( ) != null
+                    && !field.getValue( ).isBlank( ) )
+            {
+                return field.getValue( );
+            }
+        }
+        StringBuilder sbName = new StringBuilder( );
+        if ( user.getFirstName( ) != null )
+        {
+            sbName.append( user.getFirstName( ).trim( ) );
+        }
+        if ( user.getLastName( ) != null && !user.getLastName( ).isBlank( ) )
+        {
+            sbName.append( sbName.length( ) > 0 ? " " : "" ).append( user.getLastName( ).trim( ) );
+        }
+        return sbName.toString( );
     }
 
     /**

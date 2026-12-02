@@ -64,19 +64,9 @@
                                 </@cTitle>
                                 <@cText class='post__desc'>${blog.description!}</@cText>
                                 <@cBlock class='post__meta'>
-                                    <#assign blogAuthor=blog.userCreator />
-                                    <#assign creator = blog.userCreatorInfos!>
-                                    <#if creator?? && creator?has_content>
-                                        <#assign creatorFields = blog.userCreatorFields!>
-                                        <#if creatorFields?? && creatorFields?size gt 0>
-                                            <#list creatorFields as field>
-                                                <#if field.attribute??>
-                                                    <#if field.attribute.title='blog_author_title'><#assign blogAuthor = field.value!></#if>
-                                                </#if>
-                                            </#list>
-                                        </#if>
-                                    </#if>
-                                    <@cBlock class='av-sm' params={"aria-hidden": "true"}>${blogAuthor[0]?upper_case!}</@cBlock>
+                                    <#-- The name of the author: never his access code, which is his back office login -->
+                                    <#assign blogAuthor=blog.authorDisplayName! />
+                                    <@cBlock class='av-sm' params={"aria-hidden": "true"}><#if blogAuthor?has_content>${blogAuthor[0]?upper_case}</#if></@cBlock>
                                     <@cBlock class='blog-author__name'>${blogAuthor}</@cBlock>
                                     <#if blog.updateDate??>
                                         <#assign updateDateIso = blog.updateDate?string('yyyy-MM-dd')>
