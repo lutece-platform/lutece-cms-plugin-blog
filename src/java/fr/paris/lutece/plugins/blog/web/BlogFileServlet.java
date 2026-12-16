@@ -119,7 +119,6 @@ public class BlogFileServlet extends HttpServlet
 
         httpResponse.setHeader( "Content-Disposition", "attachment; filename=\"" + getSafeFileName( docContent.getTextValue( ) ) + "\";" );
         httpResponse.setHeader( "Content-type", docContent.getValueContentType( ) );
-        httpResponse.addHeader( "Content-Encoding", "UTF-8" );
         httpResponse.setHeader( "X-Content-Type-Options", "nosniff" );
         // a public file may be kept by the caches; a file served to the back office only must not
         httpResponse.addHeader( "Cache-Control", bPublic ? "public,max-age=" + MAX_AGE : "private, no-store" );
