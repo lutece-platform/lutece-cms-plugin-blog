@@ -38,6 +38,7 @@ import fr.paris.lutece.plugins.blog.service.BlogService;
 import fr.paris.lutece.plugins.blog.service.docsearch.BlogSearchService;
 import fr.paris.lutece.plugins.blog.service.docsearch.DefaultBlogIndexer;
 import fr.paris.lutece.portal.service.content.XPageAppService;
+import fr.paris.lutece.portal.service.i18n.I18nService;
 import fr.paris.lutece.portal.service.message.SiteMessageException;
 import fr.paris.lutece.portal.service.search.SearchIndexer;
 import fr.paris.lutece.portal.service.util.AppLogService;
@@ -50,6 +51,7 @@ import org.apache.lucene.document.Document;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * Directory global indexer
@@ -59,6 +61,7 @@ public class BlogSearchIndexer implements SearchIndexer
     public static final String INDEXER_NAME = "BlogsIndexer";
     public static final String SHORT_NAME = "hdoc";
     private static final String BLOGS = "blogs";
+    private static final String PROPERTY_TYPE_LABEL_BLOGS = "blog.search.type.blogs";
     private static final String INDEXER_DESCRIPTION = "Indexer service for blogs";
     private static final String INDEXER_VERSION = "1.0.0";
     private static final String PROPERTY_INDEXER_ENABLE = "blog.globalIndexer.enable";
@@ -111,6 +114,20 @@ public class BlogSearchIndexer implements SearchIndexer
         listType.add( BLOGS );
 
         return listType;
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public String getTypeLabel( String strType, Locale locale )
+    {
+        if ( BLOGS.equals( strType ) )
+        {
+            return I18nService.getLocalizedString( PROPERTY_TYPE_LABEL_BLOGS, locale );
+        }
+
+        return SearchIndexer.super.getTypeLabel( strType, locale );
     }
 
     /**

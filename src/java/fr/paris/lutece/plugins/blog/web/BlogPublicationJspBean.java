@@ -100,7 +100,7 @@ public class BlogPublicationJspBean extends BlogJspBean
     // Properties for page titles
 
     // Properties
-    private static final String PROPERTY_PAGE_TITLE_PUBLICATION_HTMLDOC = "blog.publication_blogpageTitle";
+    private static final String PROPERTY_PAGE_TITLE_PUBLICATION_HTMLDOC = "blog.publication_blog.pageTitle";
 
     // Markers
     public static final String MARK_PORTLET_LIST = "portlet_list";
