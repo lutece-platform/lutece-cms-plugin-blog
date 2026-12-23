@@ -64,7 +64,7 @@ public final class BlogDAO implements IBlogDAO
     private static final String SQL_QUERY_DELETE_SPECIFIC_VERSION = "DELETE FROM blog_versions WHERE id_blog = ? AND version = ? ";
     private static final String SQL_QUERY_UPDATE = "UPDATE blog_blog SET version = ?, content_label = ?, creation_date = ?, update_date = ?, html_content = ?, user_editor = ?, user_creator = ?, attached_portlet_id = ?, edit_comment = ?, description = ?, shareable = ?, url= ?, is_archived=?, display_toc=?, display_related=?, max_related=? WHERE id_blog = ?";
     private static final String SQL_QUERY_SELECTALL = "SELECT id_blog, version, content_label, creation_date, update_date, html_content, user_editor, user_creator, attached_portlet_id, edit_comment, description, shareable, url, is_archived FROM blog_blog order by creation_date DESC";
-    private static final String SQL_QUERY_SELECTALL_ID = "SELECT id_blog FROM blog_blog WHERE is_archived = FALSE ORDER BY creation_date DESC";
+    private static final String SQL_QUERY_SELECTALL_ID = "SELECT id_blog FROM blog_blog WHERE is_archived = ? ORDER BY creation_date DESC";
     private static final String SQL_QUERY_SELECTALL_VERSION = "SELECT id_blog, version, content_label, creation_date, update_date, html_content, user_editor, user_creator, attached_portlet_id, edit_comment, description, shareable, url FROM blog_versions where id_blog = ?";
     private static final String SQL_QUERY_SELECT_LAST_VERSIONS_BY_BLOG_ID = "SELECT id_blog, version, content_label, creation_date, update_date, html_content, user_editor, user_creator, attached_portlet_id, edit_comment, description, shareable, url FROM blog_versions where id_blog = ? ORDER BY id_version DESC LIMIT ?";
     private static final String SQL_QUERY_SELECT_BY_ARCHIVE_STATUS = "SELECT id_blog, version, content_label, creation_date, update_date, html_content, user_editor, user_creator, attached_portlet_id, edit_comment, description, shareable, url, is_archived FROM blog_blog WHERE is_archived = ?";
@@ -527,6 +527,8 @@ public final class BlogDAO implements IBlogDAO
         List<Integer> blogList = new ArrayList<>( );
         try ( DAOUtil daoUtil = new DAOUtil( SQL_QUERY_SELECTALL_ID, plugin ) )
         {
+            // a bound value and not a literal FALSE: is_archived is a SMALLINT on PostgreSQL (setBoolean binds 0 / 1)
+            daoUtil.setBoolean( 1, false );
             daoUtil.executeQuery( );
 
             while ( daoUtil.next( ) )

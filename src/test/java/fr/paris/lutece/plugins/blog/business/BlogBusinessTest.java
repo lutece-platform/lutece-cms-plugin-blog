@@ -122,4 +122,41 @@ public class BlogBusinessTest extends LuteceTestCase
 
     }
 
+    @Test
+    void testIdBlogsListLeavesOutTheArchivedBlogs( )
+    {
+        // the list compares is_archived with a bound value: a literal FALSE fails on PostgreSQL, where the column is a SMALLINT
+        Blog blogPublished = newBlog( CONTENTLABEL1 );
+        Blog blogArchived = newBlog( CONTENTLABEL2 );
+        try
+        {
+            BlogHome.updateBlogArchiveId( true, blogArchived.getId( ) );
+
+            java.util.List<Integer> listIds = BlogHome.getIdBlogsList( );
+            assertTrue( listIds.contains( blogPublished.getId( ) ), "a blog not archived is listed" );
+            assertFalse( listIds.contains( blogArchived.getId( ) ), "an archived blog is not listed" );
+        }
+        finally
+        {
+            BlogHome.remove( blogPublished.getId( ) );
+            BlogHome.remove( blogArchived.getId( ) );
+        }
+    }
+
+    private static Blog newBlog( String strContentLabel )
+    {
+        Blog blog = new Blog( );
+        blog.setVersion( VERSION1 );
+        blog.setContentLabel( strContentLabel );
+        blog.setCreationDate( CREATIONDATE1 );
+        blog.setUpdateDate( UPDATEDATE1 );
+        blog.setHtmlContent( HTMLCONTENT1 );
+        blog.setEditComment( EDITCOMMENT1 );
+        blog.setDescription( DESCRIPTION1 );
+        blog.setUser( USER1 );
+        blog.setUserCreator( USER3 );
+        BlogHome.create( blog );
+        return blog;
+    }
+
 }
