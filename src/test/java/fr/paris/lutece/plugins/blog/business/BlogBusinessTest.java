@@ -143,6 +143,36 @@ public class BlogBusinessTest extends LuteceTestCase
         }
     }
 
+    /**
+     * The actual version is the one whose update date is the closest to the given date, before or after it (LUT-36369: the former query, ABS of a
+     * timestamp difference, failed on PostgreSQL)
+     */
+    @Test
+    void testActualVersionNumberIsTheClosestUpdateDate( )
+    {
+        Blog blog = newBlog( CONTENTLABEL1 );
+        try
+        {
+            long lNow = System.currentTimeMillis( );
+            for ( int nVersion = 1; nVersion <= 3; nVersion++ )
+            {
+                blog.setVersion( nVersion );
+                blog.setUpdateDate( new java.sql.Timestamp( lNow + nVersion * 3_600_000L ) );
+                BlogHome.addNewVersion( blog );
+            }
+
+            assertEquals( 2, BlogHome.getActualVersionNumber( new java.sql.Timestamp( lNow + 2 * 3_600_000L + 60_000L ), blog.getId( ) ) );
+            assertEquals( 3, BlogHome.getActualVersionNumber( new java.sql.Timestamp( lNow + 10 * 3_600_000L ), blog.getId( ) ) );
+            assertEquals( 1, BlogHome.getActualVersionNumber( new java.sql.Timestamp( lNow ), blog.getId( ) ) );
+            assertEquals( 0, BlogHome.getActualVersionNumber( new java.sql.Timestamp( lNow ), -1 ), "no version: 0" );
+        }
+        finally
+        {
+            BlogHome.removeVersions( blog.getId( ) );
+            BlogHome.remove( blog.getId( ) );
+        }
+    }
+
     private static Blog newBlog( String strContentLabel )
     {
         Blog blog = new Blog( );

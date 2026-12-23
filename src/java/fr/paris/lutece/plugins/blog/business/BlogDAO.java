@@ -80,7 +80,11 @@ public final class BlogDAO implements IBlogDAO
     private static final String SQL_QUERY_SELECT_BLOG_BY_ID_TAG = " SELECT b.id_blog, b.version, b.content_label, b.creation_date, b.update_date, b.html_content, b.user_editor, b.user_creator, b.attached_portlet_id, b.edit_comment, b.description, b.shareable, b.url, b.is_archived, a.id_tag FROM blog_tag_document a Inner join blog_blog b on (b.id_blog = a.id_blog) WHERE a.id_tag = ? ORDER BY priority";
 
     private static final String SQL_QUERY_SELECT_ALL_BLOG = " SELECT DISTINCT a.id_blog, a.version, a.content_label, a.creation_date, a.update_date, a.html_content, a.user_editor, a.user_creator , a.attached_portlet_id, a.edit_comment , a.description, a.shareable, a.url, a.is_archived FROM blog_blog a";
-    private static final String SQL_QUERY_SELECT_VERSION_NUMBER_BY_BLOG_ID_AND_CREATION_DATE = "SELECT version FROM blog_versions WHERE id_blog = ? ORDER BY ABS( update_date - ? );";
+    // the version just before and the one just after the date, the closest chosen in Java: the difference of two timestamps is a number on MySQL but an
+    // interval on PostgreSQL, which ABS does not take
+    private static final String SQL_QUERY_SELECT_VERSION_BEFORE_DATE = "SELECT version, update_date FROM blog_versions WHERE id_blog = ? AND update_date <= ? ORDER BY update_date DESC, version DESC LIMIT 1";
+    private static final String SQL_QUERY_SELECT_VERSION_AFTER_DATE = "SELECT version, update_date FROM blog_versions WHERE id_blog = ? AND update_date > ? ORDER BY update_date ASC, version DESC LIMIT 1";
+    private static final String SQL_QUERY_SELECT_LAST_VERSION_NUMBER = "SELECT version FROM blog_versions WHERE id_blog = ? ORDER BY version DESC LIMIT 1";
 
     private static final String SQL_FILTER_WHERE_CLAUSE = " WHERE ";
     private static final String SQL_FILTER_AND = " AND ";
@@ -885,19 +889,62 @@ public final class BlogDAO implements IBlogDAO
     @Override
     public int getActualVersionNumber( Timestamp strUpdateDate, int nId, Plugin plugin )
     {
-        int nVersion = 0;
-        try ( DAOUtil daoUtil = new DAOUtil( SQL_QUERY_SELECT_VERSION_NUMBER_BY_BLOG_ID_AND_CREATION_DATE, plugin ) )
+        if ( strUpdateDate == null )
+        {
+            return selectVersionNumber( SQL_QUERY_SELECT_LAST_VERSION_NUMBER, nId, null, plugin, null );
+        }
+        Timestamp [ ] dateBefore = new Timestamp [ 1];
+        Timestamp [ ] dateAfter = new Timestamp [ 1];
+        int nVersionBefore = selectVersionNumber( SQL_QUERY_SELECT_VERSION_BEFORE_DATE, nId, strUpdateDate, plugin, dateBefore );
+        int nVersionAfter = selectVersionNumber( SQL_QUERY_SELECT_VERSION_AFTER_DATE, nId, strUpdateDate, plugin, dateAfter );
+        if ( dateAfter [0] == null )
+        {
+            return nVersionBefore;
+        }
+        if ( dateBefore [0] == null )
+        {
+            return nVersionAfter;
+        }
+        long lGapBefore = strUpdateDate.getTime( ) - dateBefore [0].getTime( );
+        long lGapAfter = dateAfter [0].getTime( ) - strUpdateDate.getTime( );
+        return lGapAfter < lGapBefore ? nVersionAfter : nVersionBefore;
+    }
+
+    /**
+     * Reads the version number of the first row of a query on the versions of a blog
+     *
+     * @param strQuery
+     *            the query, with the blog id and, if a date is given, the date as parameters
+     * @param nId
+     *            the blog id
+     * @param date
+     *            the date, null if the query has no date parameter
+     * @param plugin
+     *            the plugin
+     * @param updateDateRead
+     *            receives the update date of the version read, if not null
+     * @return the version number, 0 if there is none
+     */
+    private static int selectVersionNumber( String strQuery, int nId, Timestamp date, Plugin plugin, Timestamp [ ] updateDateRead )
+    {
+        try ( DAOUtil daoUtil = new DAOUtil( strQuery, plugin ) )
         {
             daoUtil.setInt( 1, nId );
-            daoUtil.setTimestamp( 2, strUpdateDate );
+            if ( date != null )
+            {
+                daoUtil.setTimestamp( 2, date );
+            }
             daoUtil.executeQuery( );
-
             if ( daoUtil.next( ) )
             {
-                nVersion = daoUtil.getInt( 1 );
+                if ( updateDateRead != null )
+                {
+                    updateDateRead [0] = daoUtil.getTimestamp( 2 );
+                }
+                return daoUtil.getInt( 1 );
             }
-            return nVersion;
         }
+        return 0;
     }
 
     /**
