@@ -24,7 +24,7 @@
 						</#if>
 						<@li><@link class='dropdown-item' href='jsp/site/Portal.jsp?page=blog&id=${blog.id}' target='_blank'><@icon style='external-link' class='me-2' />#i18n{portal.site.admin_page.labelShowPage}</@link></@li>
 						<@li class='dropdown-divider' />
-						<@li><@link class='dropdown-item text-danger' href='${manageUrl}?action=confirmRemoveBlog&id=${blog.id}'><@icon style='trash' class='me-2' />#i18n{portal.util.labelDelete}</@link></@li>
+						<@li><@link class='dropdown-item text-danger' href='${manageUrl}?view=confirmRemoveBlog&id=${blog.id}'><@icon style='trash' class='me-2' />#i18n{portal.util.labelDelete}</@link></@li>
 					</@button>
 					<#-- "Actualiser" saves a new working version and stays here; "Enregistrer" updates the live post (publish right) -->
 					<@button type='submit' class='action' color=canPublish?then('light','primary') id='action_modifyblog' name='action_modifyblog' value='modify' buttonIcon='refresh' title='#i18n{blog.modify_blog.labelUpdate}' hideTitle=['xs','sm'] />

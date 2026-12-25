@@ -61,7 +61,7 @@
 												<@link class='dropdown-item' href='${manageUrl}?view=modifyBlog&id=${blog.id}&blog_version=${blog.version}'><@icon style='arrow-back-up' class='me-2' />#i18n{blog.history_blog.labelReset} ${blog.version}</@link>
 												<#if blog.version != 1>
 													<@div class='dropdown-divider' />
-													<@link class='dropdown-item text-danger' href='${manageUrl}?action=confirmRemoveHistoryBlog&id=${blog.id}&blog_version=${blog.version}'><@icon style='trash' class='me-2' />#i18n{portal.util.labelDelete}</@link>
+													<@link class='dropdown-item text-danger' href='${manageUrl}?view=confirmRemoveHistoryBlog&id=${blog.id}&blog_version=${blog.version}'><@icon style='trash' class='me-2' />#i18n{portal.util.labelDelete}</@link>
 												</#if>
 											</@button>
 										</@div>

@@ -107,7 +107,7 @@ public class TagJspBean extends ManageBlogJspBean
     private static final String ACTION_CREATE_TAG = "createTag";
     private static final String ACTION_MODIFY_TAG = "modifyTag";
     private static final String ACTION_REMOVE_TAG = "removeTag";
-    private static final String ACTION_CONFIRM_REMOVE_TAG = "confirmRemoveTag";
+    private static final String VIEW_CONFIRM_REMOVE_TAG = "confirmRemoveTag";
     private static final String ACTION_CREATE_TAG_AJAX_REQUEST = "createTagByAjax";
 
     // Infos
@@ -233,7 +233,7 @@ public class TagJspBean extends ManageBlogJspBean
      * @return the html code to confirm
      * @throws AccessDeniedException
      */
-    @Action( value = ACTION_CONFIRM_REMOVE_TAG, securityTokenAction = ACTION_REMOVE_TAG, securityTokenDisabled = true )
+    @View( value = VIEW_CONFIRM_REMOVE_TAG, securityTokenAction = ACTION_REMOVE_TAG )
     public String getConfirmRemoveTag( HttpServletRequest request ) throws AccessDeniedException
     {
 

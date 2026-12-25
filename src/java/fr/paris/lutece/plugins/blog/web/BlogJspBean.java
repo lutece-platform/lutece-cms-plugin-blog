@@ -259,7 +259,7 @@ public class BlogJspBean extends ManageBlogJspBean
     private static final String ACTION_CREATE_BLOG = "createBlog";
     private static final String ACTION_MODIFY_BLOG = "modifyBlog";
     private static final String ACTION_REMOVE_BLOG = "removeBlog";
-    private static final String ACTION_CONFIRM_REMOVE_BLOG = "confirmRemoveBlog";
+    private static final String VIEW_CONFIRM_REMOVE_BLOG = "confirmRemoveBlog";
     private static final String ACTION_ADD_TAG = "addTag";
     private static final String ACTION_REMOVE_TAG = "removeTag";
     private static final String ACTION_UPDATE_PRIORITY_TAG = "updatePriorityTag";
@@ -269,13 +269,13 @@ public class BlogJspBean extends ManageBlogJspBean
     private static final String ACTION_UPDATE_CONTENT_TYPE = "updateContentType";
     private static final String ACTION_DUPLICATE_BLOG = "duplicateBlog";
     private static final String ACTION_REMOVE_HISTORY_BLOG = "removeHistoryBlog";
-    private static final String ACTION_CONFIRM_REMOVE_HISTORY_BLOG = "confirmRemoveHistoryBlog";
+    private static final String VIEW_CONFIRM_REMOVE_HISTORY_BLOG = "confirmRemoveHistoryBlog";
     private static final String ACTION_UPDATE_ARCHIVE_MULTIPLE_BLOGS = "updateArchiveMultipleBlogs";
     private static final String ACTION_REMOVE_MULTIPLE_BLOGS = "removeMultipleBlogs";
     private static final String ACTION_EXECUTE_SELECTED_ACTION = "form_checkbox_action";
-    private static final String ACTION_CONFIRM_REMOVE_MULTIPLE_BLOGS = "confirmRemoveMultipleBlogs";
-    private static final String ACTION_CONFIRM_ARCHIVE_BLOGS = "confirmArchiveBlogs";
-    private static final String ACTION_CONFIRM_UNARCHIVE_BLOGS = "confirmUnarchiveBlogs";
+    private static final String VIEW_CONFIRM_REMOVE_MULTIPLE_BLOGS = "confirmRemoveMultipleBlogs";
+    private static final String VIEW_CONFIRM_ARCHIVE_BLOGS = "confirmArchiveBlogs";
+    private static final String VIEW_CONFIRM_UNARCHIVE_BLOGS = "confirmUnarchiveBlogs";
 
     // Infos
     private static final String INFO_BLOG_CREATED = "blog.info.blog.created";
@@ -574,7 +574,7 @@ public class BlogJspBean extends ManageBlogJspBean
      * @return the html code for the removal's confirmation page
      * @throws AccessDeniedException
      */
-    @Action( value = ACTION_CONFIRM_REMOVE_HISTORY_BLOG, securityTokenAction = ACTION_REMOVE_HISTORY_BLOG, securityTokenDisabled = true )
+    @View( value = VIEW_CONFIRM_REMOVE_HISTORY_BLOG, securityTokenAction = ACTION_REMOVE_HISTORY_BLOG )
     public String getconfirmRemoveHistoryBlog( HttpServletRequest request ) throws AccessDeniedException
     {
         String strId = request.getParameter( PARAMETER_ID_BLOG );
@@ -976,7 +976,7 @@ public class BlogJspBean extends ManageBlogJspBean
      * @return the html code to confirm
      * @throws AccessDeniedException
      */
-    @Action( value = ACTION_CONFIRM_REMOVE_BLOG, securityTokenAction = ACTION_REMOVE_BLOG, securityTokenDisabled = true )
+    @View( value = VIEW_CONFIRM_REMOVE_BLOG, securityTokenAction = ACTION_REMOVE_BLOG )
     public String getConfirmRemoveBlog( HttpServletRequest request ) throws AccessDeniedException
     {
 
@@ -989,7 +989,7 @@ public class BlogJspBean extends ManageBlogJspBean
         if ( checkLockBlog( nId, request.getSession( ).getId( ) ) )
         {
 
-            UrlItem url = new UrlItem( getActionUrl( VIEW_MANAGE_BLOGS ) );
+            UrlItem url = new UrlItem( getViewFullUrl( VIEW_MANAGE_BLOGS ) );
             String strMessageUrl = AdminMessageService.getMessageUrl( request, BLOG_LOCKED, url.getUrl( ), AdminMessage.TYPE_STOP );
             return redirect( request, strMessageUrl );
 
@@ -1023,7 +1023,7 @@ public class BlogJspBean extends ManageBlogJspBean
             if ( checkLockBlog( nId, request.getSession( ).getId( ) ) )
             {
 
-                UrlItem url = new UrlItem( getActionUrl( VIEW_MANAGE_BLOGS ) );
+                UrlItem url = new UrlItem( getViewFullUrl( VIEW_MANAGE_BLOGS ) );
                 String strMessageUrl = AdminMessageService.getMessageUrl( request, BLOG_LOCKED, url.getUrl( ), AdminMessage.TYPE_STOP );
                 return redirect( request, strMessageUrl );
 
@@ -1033,7 +1033,7 @@ public class BlogJspBean extends ManageBlogJspBean
 
             if ( CollectionUtils.isNotEmpty( docPublication ) || !BlogHome.findByPrimaryKey( nId ).isArchived( ) )
             {
-                UrlItem url = new UrlItem( getActionUrl( VIEW_MANAGE_BLOGS ) );
+                UrlItem url = new UrlItem( getViewFullUrl( VIEW_MANAGE_BLOGS ) );
                 String strMessageUrl = AdminMessageService.getMessageUrl( request, MESSAGE_ERROR_DOCUMENT_IS_ACTIVE, url.getUrl( ), AdminMessage.TYPE_STOP );
 
                 return redirect( request, strMessageUrl );
@@ -1179,7 +1179,7 @@ public class BlogJspBean extends ManageBlogJspBean
         if ( checkLockBlog( nId, sessionId ) )
         {
 
-            UrlItem url = new UrlItem( getActionUrl( VIEW_MANAGE_BLOGS ) );
+            UrlItem url = new UrlItem( getViewFullUrl( VIEW_MANAGE_BLOGS ) );
             String strMessageUrl = AdminMessageService.getMessageUrl( request, BLOG_LOCKED, url.getUrl( ), AdminMessage.TYPE_STOP );
             return redirect( request, strMessageUrl );
         }
@@ -1270,7 +1270,7 @@ public class BlogJspBean extends ManageBlogJspBean
             if ( checkLockBlog( Integer.parseInt( strId ), request.getSession( ).getId( ) ) || _blog == null )
             {
 
-                UrlItem url = new UrlItem( getActionUrl( VIEW_MANAGE_BLOGS ) );
+                UrlItem url = new UrlItem( getViewFullUrl( VIEW_MANAGE_BLOGS ) );
                 String strMessageUrl = AdminMessageService.getMessageUrl( request, BLOG_LOCKED, url.getUrl( ), AdminMessage.TYPE_STOP );
                 return redirect( request, strMessageUrl );
             }
@@ -1992,7 +1992,7 @@ public class BlogJspBean extends ManageBlogJspBean
      * @return the html code to confirm the action
      * @throws AccessDeniedException
      */
-    @Action( value = ACTION_CONFIRM_REMOVE_MULTIPLE_BLOGS, securityTokenAction = ACTION_REMOVE_MULTIPLE_BLOGS, securityTokenDisabled = true )
+    @View( value = VIEW_CONFIRM_REMOVE_MULTIPLE_BLOGS, securityTokenAction = ACTION_REMOVE_MULTIPLE_BLOGS )
     public String getConfirmRemoveMultipleBlogs( HttpServletRequest request ) throws AccessDeniedException
     {
         // Check if the user has the permission to archive a blog
@@ -2013,7 +2013,7 @@ public class BlogJspBean extends ManageBlogJspBean
         // Check if one of the blog selected is currently locked. Display a message and redirect the user if it's the case
         if ( checkLockMultipleBlogs( request.getSession( ).getId( ) ) )
         {
-            UrlItem url = new UrlItem( getActionUrl( VIEW_MANAGE_BLOGS ) );
+            UrlItem url = new UrlItem( getViewFullUrl( VIEW_MANAGE_BLOGS ) );
             String strMessageUrl = AdminMessageService.getMessageUrl( request, BLOG_LOCKED, url.getUrl( ), AdminMessage.TYPE_STOP );
             return redirect( request, strMessageUrl );
         }
@@ -2065,7 +2065,7 @@ public class BlogJspBean extends ManageBlogJspBean
         // Check if any of the selected post is being modified by another user
         if ( checkLockMultipleBlogs( request.getSession( ).getId( ) ) )
         {
-            UrlItem url = new UrlItem( getActionUrl( VIEW_MANAGE_BLOGS ) );
+            UrlItem url = new UrlItem( getViewFullUrl( VIEW_MANAGE_BLOGS ) );
             String strMessageUrl = AdminMessageService.getMessageUrl( request, BLOG_LOCKED, url.getUrl( ), AdminMessage.TYPE_STOP );
             return redirect( request, strMessageUrl );
         }
@@ -2112,7 +2112,7 @@ public class BlogJspBean extends ManageBlogJspBean
      * @return the html code to confirm the action
      * @throws AccessDeniedException
      */
-    @Action( value = ACTION_CONFIRM_ARCHIVE_BLOGS, securityTokenAction = ACTION_UPDATE_ARCHIVE_MULTIPLE_BLOGS, securityTokenDisabled = true )
+    @View( value = VIEW_CONFIRM_ARCHIVE_BLOGS, securityTokenAction = ACTION_UPDATE_ARCHIVE_MULTIPLE_BLOGS )
     public String getConfirmArchiveBlogs( HttpServletRequest request ) throws AccessDeniedException
     {
         // Check if the user has the permission to archive a blog
@@ -2132,7 +2132,7 @@ public class BlogJspBean extends ManageBlogJspBean
         // Check if one of the blog selected is currently locked. Display a message and redirect the user if it's the case
         if ( checkLockMultipleBlogs( request.getSession( ).getId( ) ) )
         {
-            UrlItem url = new UrlItem( getActionUrl( VIEW_MANAGE_BLOGS ) );
+            UrlItem url = new UrlItem( getViewFullUrl( VIEW_MANAGE_BLOGS ) );
             String strMessageUrl = AdminMessageService.getMessageUrl( request, BLOG_LOCKED, url.getUrl( ), AdminMessage.TYPE_STOP );
             return redirect( request, strMessageUrl );
         }
@@ -2176,7 +2176,7 @@ public class BlogJspBean extends ManageBlogJspBean
      * @return the html code to confirm the action
      * @throws AccessDeniedException
      */
-    @Action( value = ACTION_CONFIRM_UNARCHIVE_BLOGS, securityTokenAction = ACTION_UPDATE_ARCHIVE_MULTIPLE_BLOGS, securityTokenDisabled = true )
+    @View( value = VIEW_CONFIRM_UNARCHIVE_BLOGS, securityTokenAction = ACTION_UPDATE_ARCHIVE_MULTIPLE_BLOGS )
     public String getConfirmUnarchiveBlogs( HttpServletRequest request ) throws AccessDeniedException
     {
         // Check if the user has the permission to archive a blog
@@ -2197,7 +2197,7 @@ public class BlogJspBean extends ManageBlogJspBean
         // Check if one of the blog selected is currently locked. Display a message and redirect the user if it's the case
         if ( checkLockMultipleBlogs( request.getSession( ).getId( ) ) )
         {
-            UrlItem url = new UrlItem( getActionUrl( VIEW_MANAGE_BLOGS ) );
+            UrlItem url = new UrlItem( getViewFullUrl( VIEW_MANAGE_BLOGS ) );
             String strMessageUrl = AdminMessageService.getMessageUrl( request, BLOG_LOCKED, url.getUrl( ), AdminMessage.TYPE_STOP );
             return redirect( request, strMessageUrl );
         }
@@ -2249,7 +2249,7 @@ public class BlogJspBean extends ManageBlogJspBean
         // Check if any of the selected post is being modified by another user
         if ( checkLockMultipleBlogs( request.getSession( ).getId( ) ) )
         {
-            UrlItem url = new UrlItem( getActionUrl( VIEW_MANAGE_BLOGS ) );
+            UrlItem url = new UrlItem( getViewFullUrl( VIEW_MANAGE_BLOGS ) );
             String strMessageUrl = AdminMessageService.getMessageUrl( request, BLOG_LOCKED, url.getUrl( ), AdminMessage.TYPE_STOP );
             return redirect( request, strMessageUrl );
         }
@@ -2337,15 +2337,15 @@ public class BlogJspBean extends ManageBlogJspBean
         // Execute the action selected by the user
         if ( selectedActionId == 0 )
         {
-            return redirectAction( request, ACTION_CONFIRM_ARCHIVE_BLOGS, _listSelectedBlogIds );
+            return redirectConfirmView( request, VIEW_CONFIRM_ARCHIVE_BLOGS, _listSelectedBlogIds );
         }
         else if ( selectedActionId == 1 )
         {
-            return redirectAction( request, ACTION_CONFIRM_UNARCHIVE_BLOGS, _listSelectedBlogIds );
+            return redirectConfirmView( request, VIEW_CONFIRM_UNARCHIVE_BLOGS, _listSelectedBlogIds );
         }
         else if ( selectedActionId == 2 )
             {
-                return redirectAction( request, ACTION_CONFIRM_REMOVE_MULTIPLE_BLOGS, _listSelectedBlogIds );
+                return redirectConfirmView( request, VIEW_CONFIRM_REMOVE_MULTIPLE_BLOGS, _listSelectedBlogIds );
             }
             else
             {
@@ -2355,20 +2355,20 @@ public class BlogJspBean extends ManageBlogJspBean
     }
 
     /**
-     * Redirect to an action of this controller
+     * Redirect to the view that asks to confirm an operation on the selected blog posts
      *
      * @param request
      *            The Http request
-     * @param strAction
-     *            The action
+     * @param strView
+     *            The view
      * @param listBlogIds
      *            The IDs of the selected blog posts
      * @return the redirection
      */
-    private String redirectAction( HttpServletRequest request, String strAction, List<Integer> listBlogIds )
+    private String redirectConfirmView( HttpServletRequest request, String strView, List<Integer> listBlogIds )
     {
         UrlItem url = new UrlItem( getControllerJsp( ) );
-        url.addParameter( MVCUtils.PARAMETER_ACTION, strAction );
+        url.addParameter( MVCUtils.PARAMETER_VIEW, strView );
         url.addParameter( PARAMETER_SELECTED_BLOGS, listBlogIds.stream( ).map( String::valueOf ).collect( Collectors.joining( "," ) ) );
 
         return redirect( request, url.getUrl( ) );

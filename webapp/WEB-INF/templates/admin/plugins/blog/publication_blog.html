@@ -6,10 +6,7 @@
 <#assign orderPortlet=order_portlet!-1 />
 <#assign orderPortletAsc=order_portlet_asc!-1 />
 <#assign publications=(blog.blogPublication![])?sort_by('idPortlet') />
-<#-- Current portlet filter and sort, carried by publish and unpublish so the list stays as the user left it -->
-<#assign listStateQuery = 'is_display_latest_portlets=' + (!hasFilter)?c>
-<#if hasFilter><#assign listStateQuery = listStateQuery + '&portlet_filter_type=' + (portlet_filter.portletFilterType!)?url('UTF-8') + '&portlet_filter_value=' + (portlet_filter.searchValue!)?url('UTF-8') + '&filter_date_begin_publishing=' + filterDateBegin + '&filter_date_end_publishing=' + filterDateEnd></#if>
-<#if orderPortlet gte 0 && orderPortletAsc gte 0><#assign listStateQuery = listStateQuery + '&order_portlet=' + orderPortlet?c + '&order_portlet_asc=' + orderPortletAsc?c></#if>
+
 <#-- Hidden fields carrying the current filter and sort, so that publishing or paging keeps the list as the user left it -->
 <#macro listStateFields>
 	<@input type='hidden' name='is_display_latest_portlets' value='${(!hasFilter)?c}' />
@@ -170,7 +167,15 @@
 										</@div>
 									</@div>
 									<@aButton href='jsp/admin/site/AdminSite.jsp?page_id=${publication.portlet.pageId}' color='' size='sm' class='btn-icon' buttonIcon='external-link' title='#i18n{blog.publication_blog.labelShowInAdmin}' hideTitle=['all'] params={"aria-label": "#i18n{blog.publication_blog.labelShowInAdmin} " + (publication.portlet.name!'')} />
-									<@aButton href='${publicationUrl}?action=unPublishDocument&_csrftoken=${(link_tokens.publishDocument)!}&idBlog=${blog.id}&idPortlet=${publication.idPortlet}&id=${blog.id}&${listStateQuery}' color='' size='sm' class='btn-icon text-danger' buttonIcon='world-off' title='#i18n{blog.publication_blog.buttonUnPublish}' hideTitle=['all'] params={"aria-label": "#i18n{blog.publication_blog.buttonUnPublish} " + (publication.portlet.name!'')} />
+									<@tform method='post' action=publicationUrl class='d-inline'>
+										<@input type='hidden' name='action' value='unPublishDocument' />
+										<@input type='hidden' name='_csrftoken' value='${(link_tokens.publishDocument)!}' />
+										<@input type='hidden' name='id' value='${blog.id}' />
+										<@input type='hidden' name='idBlog' value='${blog.id}' />
+										<@input type='hidden' name='idPortlet' value='${publication.idPortlet}' />
+										<@listStateFields />
+										<@button type='submit' color='link' size='sm' class='btn-icon text-danger' buttonIcon='world-off' title='#i18n{blog.publication_blog.buttonUnPublish}' hideTitle=['all'] params={"aria-label": "#i18n{blog.publication_blog.buttonUnPublish} " + (publication.portlet.name!'')} />
+									</@tform>
 								</@listGroupItem>
 							</#list>
 						</@listGroup>
