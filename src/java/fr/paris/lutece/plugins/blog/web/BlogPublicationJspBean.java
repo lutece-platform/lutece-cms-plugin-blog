@@ -230,7 +230,7 @@ public class BlogPublicationJspBean extends BlogJspBean
         model.put( MARK_ORDER_PORTLET, nOrderPortlet );
         model.put( MARK_ORDER_PORTLET_ASC, nOrderPortletAsc );
         model.put( MARK_PORTLET_FILTER, portletFilter );
-        putLinkTokens( request, model, ACTION_PUBLISHE_DOCUMENT );
+        putLinkTokens( request, model, ACTION_PUBLISHE_DOCUMENT, ACTION_PUBLISHE_DOCUMENT );
         return getPage( PROPERTY_PAGE_TITLE_PUBLICATION_HTMLDOC, TEMPLATE_PUBLICATION_HTMLDOC, model );
     }
 

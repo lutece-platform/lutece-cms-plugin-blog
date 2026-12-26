@@ -169,7 +169,6 @@
 									<@aButton href='jsp/admin/site/AdminSite.jsp?page_id=${publication.portlet.pageId}' color='' size='sm' class='btn-icon' buttonIcon='external-link' title='#i18n{blog.publication_blog.labelShowInAdmin}' hideTitle=['all'] params={"aria-label": "#i18n{blog.publication_blog.labelShowInAdmin} " + (publication.portlet.name!'')} />
 									<@tform method='post' action=publicationUrl class='d-inline'>
 										<@input type='hidden' name='action' value='unPublishDocument' />
-										<@input type='hidden' name='_csrftoken' value='${(link_tokens.publishDocument)!}' />
 										<@input type='hidden' name='id' value='${blog.id}' />
 										<@input type='hidden' name='idBlog' value='${blog.id}' />
 										<@input type='hidden' name='idPortlet' value='${publication.idPortlet}' />

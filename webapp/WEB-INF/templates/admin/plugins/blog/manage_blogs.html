@@ -221,16 +221,13 @@
 			<#-- Forms of the row menus: they cannot be nested in the selection form, the buttons refer to them -->
 			<@tform id='form-blog-duplicate' method='post' action=manageUrl>
 				<@input type='hidden' name='action' value='duplicateBlog' />
-				<@input type='hidden' name='_csrftoken' value='${(link_tokens.duplicateBlog)!}' />
 			</@tform>
 			<@tform id='form-blog-archive' method='post' action=manageUrl>
 				<@input type='hidden' name='action' value='form_checkbox_action' />
-				<@input type='hidden' name='_csrftoken' value='${(link_tokens.form_checkbox_action)!}' />
 				<@input type='hidden' name='select_blog_action' value='0' />
 			</@tform>
 			<@tform id='form-blog-unarchive' method='post' action=manageUrl>
 				<@input type='hidden' name='action' value='form_checkbox_action' />
-				<@input type='hidden' name='_csrftoken' value='${(link_tokens.form_checkbox_action)!}' />
 				<@input type='hidden' name='select_blog_action' value='1' />
 			</@tform>
 			</@tabPanel>

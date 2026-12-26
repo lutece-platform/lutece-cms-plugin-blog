@@ -531,7 +531,7 @@ public class BlogJspBean extends ManageBlogJspBean
         model.put( MARK_PERMISSION_PUBLISH_BLOG, bPermissionPublish );
         model.put(BlogParameterService.MARK_DEFAULT_NUMBER_MANDATORY_TAGS, BlogParameterService.getInstance().getNumberMandatoryTags() );
         model.put( MARK_PERMISSION_ARCHIVE_BLOG, bPermissionArchive );
-        putLinkTokens( request, model, ACTION_DUPLICATE_BLOG, ACTION_EXECUTE_SELECTED_ACTION );
+        putLinkTokens( request, model, ACTION_EXECUTE_SELECTED_ACTION, ACTION_DUPLICATE_BLOG, ACTION_EXECUTE_SELECTED_ACTION );
 
 
         return getPage( PROPERTY_PAGE_TITLE_MANAGE_BLOG, TEMPLATE_MANAGE_BLOGS, model );
@@ -1050,7 +1050,7 @@ public class BlogJspBean extends ManageBlogJspBean
         return redirectView( request, VIEW_MANAGE_BLOGS );
     }
 
-    @Action( ACTION_DUPLICATE_BLOG )
+    @Action( value = ACTION_DUPLICATE_BLOG, securityTokenAction = ACTION_EXECUTE_SELECTED_ACTION )
     public String doDuplicateBlog( HttpServletRequest request ) throws AccessDeniedException
     {
 

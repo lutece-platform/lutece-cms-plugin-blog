@@ -142,21 +142,24 @@ public abstract class ManageBlogJspBean extends MVCAdminJspBean
     }
 
     /**
-     * Put in the model a security token for each action called by a link of the page (GET), carried by the link as the parameter _csrftoken.
+     * Put in the model a security token for each action of the page. The templates of the plugin post these actions with the token that the core adds to every
+     * form; this map is kept for the templates overridden by a site, which carry the token themselves as the parameter _csrftoken.
      *
      * @param request
      *            the request
      * @param model
      *            the model of the page
+     * @param strTokenAction
+     *            the securityTokenAction shared by the view and by these actions
      * @param actions
-     *            the actions called by a link of the page (the securityTokenAction of the action when it declares one)
+     *            the keys of the tokens in the map
      */
-    protected void putLinkTokens( HttpServletRequest request, Map<String, Object> model, String... actions )
+    protected void putLinkTokens( HttpServletRequest request, Map<String, Object> model, String strTokenAction, String... actions )
     {
         Map<String, String> mapLinkTokens = new HashMap<>( );
         for ( String strAction : actions )
         {
-            mapLinkTokens.put( strAction, getSecurityTokenService( ).getToken( request, strAction ) );
+            mapLinkTokens.put( strAction, getSecurityTokenService( ).getToken( request, strTokenAction ) );
         }
         model.put( MARK_LINK_TOKENS, mapLinkTokens );
     }
