@@ -2,6 +2,14 @@
 -- changeset blog:create_db_blog.sql
 -- preconditions onFail:MARK_RAN onError:WARN
 --
+-- The tables holding a foreign key are dropped first : the script can run again after a run interrupted in the middle
+--
+DROP TABLE IF EXISTS blog_list_portlet_htmldocs;
+DROP TABLE IF EXISTS blog_tag_document;
+DROP TABLE IF EXISTS blog_blog_content;
+DROP TABLE IF EXISTS blog_content;
+
+--
 -- Structure for table blog_content_type
 --
 DROP TABLE IF EXISTS blog_content_type;
@@ -37,7 +45,6 @@ max_related int default 3 NOT NULL,
 PRIMARY KEY (id_blog)
 );
 
-DROP TABLE IF EXISTS blog_content;
 --
 -- Structure for table blog_content
 --
@@ -54,7 +61,6 @@ CREATE TABLE blog_content (
 --
 -- Structure for table blog_blog_content
 --
-DROP TABLE IF EXISTS blog_blog_content;
 CREATE TABLE blog_blog_content (
 id_document int NOT NULL,
 id_blog int NOT NULL,
@@ -113,7 +119,6 @@ PRIMARY KEY (id_tag)
 --
 -- Structure for table blog_tag
 --
-DROP TABLE IF EXISTS blog_tag_document;
 CREATE TABLE blog_tag_document (
 id_tag int NOT NULL,
 id_blog int NOT NULL,
@@ -161,7 +166,6 @@ CREATE TABLE blog_list_portlet (
 	PRIMARY KEY (id_portlet)
 );
 
-DROP TABLE IF EXISTS blog_list_portlet_htmldocs;
 CREATE TABLE blog_list_portlet_htmldocs (
 	id_portlet int NOT NULL,
 	id_blog int NOT NULL,
