@@ -42,7 +42,8 @@ import org.apache.commons.lang3.BooleanUtils;
 import org.apache.commons.lang3.StringUtils;
 
 import fr.paris.lutece.portal.service.plugin.Plugin;
-import fr.paris.lutece.portal.service.util.AppLogService;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 import fr.paris.lutece.util.ReferenceList;
 import fr.paris.lutece.util.sql.DAOUtil;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -53,6 +54,7 @@ import jakarta.enterprise.context.ApplicationScoped;
 @ApplicationScoped
 public final class BlogDAO implements IBlogDAO
 {
+    private static final Logger LOGGER = LogManager.getLogger( );
     // Constants
     private static final String SQL_QUERY_SELECT = "SELECT id_blog,  version, content_label, creation_date, update_date, html_content, user_editor, user_creator, attached_portlet_id, edit_comment, description,  shareable, url, is_archived, display_toc, display_related, max_related FROM blog_blog WHERE id_blog = ?";
     private static final String SQL_QUERY_SELECT_LAST_DOCUMENTS = "SELECT id_blog,  version, content_label, creation_date, update_date, html_content, user_editor, user_creator, attached_portlet_id, edit_comment, description,  shareable, url, is_archived FROM blog_blog ORDER BY update_date DESC LIMIT ?";
@@ -726,7 +728,7 @@ public final class BlogDAO implements IBlogDAO
             strSQL += SQL_ORDER_BY_LAST_MODIFICATION;
         }
 
-        AppLogService.debug( "Sql query filter : {}", strSQL );
+        LOGGER.debug( "Sql query filter : {}", strSQL );
 
         DAOUtil daoUtil = new DAOUtil( strSQL );
         int nIndex = 1;
@@ -738,7 +740,7 @@ public final class BlogDAO implements IBlogDAO
                 if ( nCategoryId > 0 )
                 {
                     daoUtil.setInt( nIndex, nCategoryId );
-                    AppLogService.debug( "Param {} (getTagsId) = {}", nIndex, nCategoryId );
+                    LOGGER.debug( "Param {} (getTagsId) = {}", nIndex, nCategoryId );
                     nIndex++;
                 }
             }
@@ -749,7 +751,7 @@ public final class BlogDAO implements IBlogDAO
             for ( int nId : filter.getIds( ) )
             {
                 daoUtil.setInt( nIndex, nId );
-                AppLogService.debug( "Param{} (getIds) = {}",nIndex, nId );
+                LOGGER.debug( "Param{} (getIds) = {}",nIndex, nId );
                 nIndex++;
             }
         }

@@ -42,7 +42,9 @@ import fr.paris.lutece.portal.service.search.LuceneSearchEngine;
 import fr.paris.lutece.portal.service.search.SearchItem;
 import fr.paris.lutece.portal.service.search.SearchResult;
 import fr.paris.lutece.portal.service.util.AppException;
-import fr.paris.lutece.portal.service.util.AppLogService;
+import fr.paris.lutece.portal.service.util.RepeatedErrorLog;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 import fr.paris.lutece.portal.service.util.AppPropertiesService;
 import jakarta.enterprise.inject.spi.CDI;
 import fr.paris.lutece.plugins.blog.business.Blog;
@@ -87,6 +89,7 @@ import org.apache.lucene.util.BytesRef;
  */
 public final class BlogSearchService
 {
+    private static final Logger LOGGER = LogManager.getLogger( );
     private static final String PROPERTY_WRITER_MERGE_FACTOR = "blog.internalIndexer.lucene.writer.mergeFactor";
     private static final String PROPERTY_ANALYSER_CLASS_NAME = "blog.internalIndexer.lucene.analyser.className";
     private static final String PATH_INDEX = "blog.internalIndexer.lucene.indexPath";
@@ -180,7 +183,7 @@ public final class BlogSearchService
         }
         catch( NumberFormatException e )
         {
-            AppLogService.error( e.getMessage( ), e );
+            LOGGER.error( "The index of the blogs holds an id that is not a number", e );
             // If an error occurred clean result list
             listIdBlog.clear( );
         }
@@ -266,7 +269,7 @@ public final class BlogSearchService
             sbLogs.append( "\n with message: " );
             sbLogs.append( e.getMessage( ) );
             sbLogs.append( "\r\n" );
-            AppLogService.error( "Indexing error : {}", e.getMessage( ), e );
+            LOGGER.error( "The indexing of the blogs stopped on an error", e );
         }
         finally
         {
@@ -279,7 +282,7 @@ public final class BlogSearchService
             }
             catch( IOException e )
             {
-                AppLogService.error( e.getMessage( ), e );
+                LOGGER.error( "The index of the blogs cannot be closed", e );
             }
         }
 
@@ -319,7 +322,7 @@ public final class BlogSearchService
         }
         catch( Exception e )
         {
-            AppLogService.error( "Indexing error : {}", e.getMessage( ), e );
+            LOGGER.error( "The blog {} cannot be indexed", blog.getId( ), e );
         }
 
     }
@@ -368,7 +371,7 @@ public final class BlogSearchService
         }
         catch( Exception e )
         {
-            AppLogService.error( e.getMessage( ), e );
+            LOGGER.error( "The index of the blogs cannot be searched: {}", RepeatedErrorLog.describe( e ) );
         }
 
         convertList( listResults, listSearchResult );
@@ -538,7 +541,7 @@ public final class BlogSearchService
             }
             catch( ParseException e )
             {
-                AppLogService.error( "Bad Date Format for indexed item \" {} \" : {}", item.getTitle( ), e.getMessage( ) );
+                LOGGER.error( "The date of the blog {} in the index is not valid", item.getId( ) );
             }
 
             result.setUrl( item.getUrl( ) );

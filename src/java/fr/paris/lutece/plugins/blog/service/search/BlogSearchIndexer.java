@@ -41,7 +41,8 @@ import fr.paris.lutece.portal.service.content.XPageAppService;
 import fr.paris.lutece.portal.service.i18n.I18nService;
 import fr.paris.lutece.portal.service.message.SiteMessageException;
 import fr.paris.lutece.portal.service.search.SearchIndexer;
-import fr.paris.lutece.portal.service.util.AppLogService;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 import fr.paris.lutece.portal.service.util.AppPathService;
 import fr.paris.lutece.portal.service.util.AppPropertiesService;
 import fr.paris.lutece.util.url.UrlItem;
@@ -58,6 +59,7 @@ import java.util.Locale;
  */
 public class BlogSearchIndexer implements SearchIndexer
 {
+    private static final Logger LOGGER = LogManager.getLogger( );
     public static final String INDEXER_NAME = "BlogsIndexer";
     public static final String SHORT_NAME = "hdoc";
     private static final String BLOGS = "blogs";
@@ -157,7 +159,7 @@ public class BlogSearchIndexer implements SearchIndexer
         }
         catch( NumberFormatException ne )
         {
-            AppLogService.error( "{} not parseable to an int", strDocumentId, ne );
+            LOGGER.debug( "The id of the blog to index is not a number" );
 
             return new ArrayList<>( 0 );
         }

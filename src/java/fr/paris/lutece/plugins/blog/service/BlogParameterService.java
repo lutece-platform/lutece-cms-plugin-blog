@@ -1,7 +1,8 @@
 package fr.paris.lutece.plugins.blog.service;
 
 import fr.paris.lutece.portal.service.datastore.DatastoreService;
-import fr.paris.lutece.portal.service.util.AppLogService;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 
 import org.apache.commons.lang3.StringUtils;
 
@@ -14,6 +15,7 @@ import java.util.Date;
  */
 public class BlogParameterService
 {
+    private static final Logger LOGGER = LogManager.getLogger( );
     private static BlogParameterService _singleton = new BlogParameterService( );
 
     public static final String DSKEY_DEFAULT_NUMBER_MANDATORY_TAGS = "blog.advanced_parameters.number_mandatory_tags";
@@ -60,7 +62,7 @@ public class BlogParameterService
         }
         catch (NumberFormatException e)
         {
-            AppLogService.error("Incorrect value for number mandatory tags", e);
+            LOGGER.error("Incorrect value for number mandatory tags", e);
         }
 
         if(valueNbMandatoryTags<0)
@@ -110,7 +112,7 @@ public class BlogParameterService
             }
             catch (ParseException e)
             {
-                AppLogService.error("Incorrect value for default date end publishing update", e);
+                LOGGER.error("Incorrect value for default date end publishing update", e);
             }
         }
     }
@@ -146,7 +148,7 @@ public class BlogParameterService
         }
         catch (Exception e)
         {
-            AppLogService.error("Error updating editor config", e );
+            LOGGER.error("Error updating editor config", e );
         }
     }
 
