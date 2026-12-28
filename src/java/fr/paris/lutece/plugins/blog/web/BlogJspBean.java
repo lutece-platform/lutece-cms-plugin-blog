@@ -72,6 +72,8 @@ import org.apache.commons.collections.CollectionUtils;
 import org.apache.commons.lang3.ArrayUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.math.NumberUtils;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 import org.outerj.daisy.diff.HtmlCleaner;
 import org.outerj.daisy.diff.html.HTMLDiffer;
 import org.outerj.daisy.diff.html.HtmlSaxDiffOutput;
@@ -98,6 +100,7 @@ import fr.paris.lutece.plugins.blog.utils.BlogLock;
 import fr.paris.lutece.portal.business.rbac.RBAC;
 import fr.paris.lutece.portal.business.user.AdminUser;
 import fr.paris.lutece.portal.service.admin.AccessDeniedException;
+import fr.paris.lutece.portal.service.admin.AdminAccessDeniedLog;
 import fr.paris.lutece.portal.service.admin.AdminUserService;
 import fr.paris.lutece.portal.service.datastore.DatastoreService;
 import fr.paris.lutece.portal.service.editor.RichTextContentService;
@@ -108,7 +111,6 @@ import fr.paris.lutece.portal.service.rbac.RBACService;
 import fr.paris.lutece.portal.service.resource.ExtendableResourceRemovalListenerService;
 import fr.paris.lutece.portal.service.template.HtmlMarkup;
 import fr.paris.lutece.portal.service.upload.MultipartItem;
-import fr.paris.lutece.portal.service.util.AppLogService;
 import fr.paris.lutece.portal.web.LocalVariables;
 import fr.paris.lutece.plugins.blog.service.BlogAjaxTokenService;
 import jakarta.servlet.http.HttpServletResponse;
@@ -136,6 +138,7 @@ import fr.paris.lutece.util.url.UrlItem;
 @Controller( controllerJsp = "ManageBlogs.jsp", controllerPath = "jsp/admin/plugins/blog/", right = "BLOG_MANAGEMENT", securityTokenEnabled = true )
 public class BlogJspBean extends ManageBlogJspBean
 {
+    private static final Logger LOGGER = LogManager.getLogger( );
     private static final long serialVersionUID = 9149742923528515045L;
 
     // Templates
@@ -423,7 +426,7 @@ public class BlogJspBean extends ManageBlogJspBean
                 try {
                     filter.setUpdateDateAfter( isoDateFormat.parse(_dateUpdateBlogAfter)) ;
                 } catch (ParseException e) {
-                    AppLogService.error( "Bad Date Format for indexed item: " + e.getMessage( ) );
+                    LOGGER.debug( "A date of the search is not valid, it is ignored" );
                 }
             }
             if ( StringUtils.isNotBlank( _dateUpdateBlogBefor ) )
@@ -431,7 +434,7 @@ public class BlogJspBean extends ManageBlogJspBean
                 try {
                     filter.setUpdateDateBefor( isoDateFormat.parse( _dateUpdateBlogBefor ) ) ;
                 } catch ( ParseException e ) {
-                    AppLogService.error( "Bad Date Format for indexed item: " + e.getMessage( ) );
+                    LOGGER.debug( "A date of the search is not valid, it is ignored" );
                 }
             }
 
@@ -625,7 +628,7 @@ public class BlogJspBean extends ManageBlogJspBean
         {
             // In case the version number is not valid
             addError( ERROR_HISTORY_BLOG_NOT_REMOVED, getLocale( ) );
-            AppLogService.error( "Plugin Blog: Can't delete invalid version {} for blog ID {}", strVersion, strBlogId );
+            LOGGER.debug( "The version of a blog to delete is not a number" );
             return redirect( request, VIEW_HISTORY_BLOG, PARAMETER_ID_BLOG, nBlogId );
         }
 
@@ -1511,7 +1514,7 @@ public class BlogJspBean extends ManageBlogJspBean
         }
         catch( Exception e )
         {
-            AppLogService.error( "Error generating daisy diff for blog {}:{}; versions ({},{})", nId, blog.getContentLabel( ), blog.getVersion( ), blog2.getVersion( ), e );
+            LOGGER.error( "Error generating daisy diff for blog {}; versions ({},{})", nId, blog.getVersion( ), blog2.getVersion( ), e );
         }
 
         List<Blog> listBlogsVersions = BlogHome.getBlogsVersionsList( nId );
@@ -1947,8 +1950,7 @@ public class BlogJspBean extends ManageBlogJspBean
             return null;
         }
 
-        AppLogService.info( "Blog AJAX request refused: user {}, post {}, {} {}", ( user != null ) ? user.getAccessCode( ) : null, nIdBlog,
-                request.getMethod( ), request.getRequestURI( ) );
+        AdminAccessDeniedLog.log( request, new AccessDeniedException( "post " + nIdBlog ) );
         HttpServletResponse response = LocalVariables.getResponse( );
         if ( response != null )
         {

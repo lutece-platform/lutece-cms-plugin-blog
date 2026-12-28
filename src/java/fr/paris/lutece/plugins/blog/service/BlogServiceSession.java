@@ -33,11 +33,13 @@
  */
 package fr.paris.lutece.plugins.blog.service;
 
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
+
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.servlet.http.HttpSession;
 
 import fr.paris.lutece.plugins.blog.business.Blog;
-import fr.paris.lutece.portal.service.util.AppLogService;
 import  fr.paris.lutece.plugins.blog.business.DocContent;
 import fr.paris.lutece.api.user.User;
 import fr.paris.lutece.plugins.blog.business.DocContentHome;
@@ -52,6 +54,7 @@ import java.util.HashMap;
 @ApplicationScoped
 public class BlogServiceSession
 {
+    private static final Logger LOGGER = LogManager.getLogger( );
     private static final String SESSION_BLOG = "blog.serviceblog";
     private static final String SESSION_BLOG_ORDER = "blog.serviceblog.order";
     private static final int MAX_EDITED_BLOGS_IN_SESSION = 20;
@@ -79,7 +82,7 @@ public class BlogServiceSession
         {
 
             // the session was invalidated: it is dropped from the kept sessions, nothing to report
-            AppLogService.debug( e.getMessage( ) );
+            LOGGER.debug( "A session that is no longer valid is removed from the sessions kept by the blog" );
             BlogSessionListner.remove( session );
         }
     }
@@ -115,8 +118,7 @@ public class BlogServiceSession
             {
                 int nEvicted = listOrder.remove( 0 );
                 session.removeAttribute( SESSION_BLOG + nEvicted );
-                AppLogService.info( "Blog {} evicted from session {} : more than {} blogs kept in the admin session", nEvicted, session.getId( ),
-                        MAX_EDITED_BLOGS_IN_SESSION );
+                LOGGER.debug( "Blog {} removed from the session of its user: more than {} blogs are open", nEvicted, MAX_EDITED_BLOGS_IN_SESSION );
             }
             // only write back when the order actually changed, to avoid marking the session dirty (and triggering cluster replication) on every read
             if ( !listOrder.equals( listStored ) )
@@ -151,7 +153,7 @@ public class BlogServiceSession
         {
 
             // the session was invalidated: it is dropped from the kept sessions, nothing to report
-            AppLogService.debug( e.getMessage( ) );
+            LOGGER.debug( "A session that is no longer valid is removed from the sessions kept by the blog" );
             BlogSessionListner.remove( session );
             return null;
         }
@@ -182,7 +184,7 @@ public class BlogServiceSession
         {
 
             // the session was invalidated: it is dropped from the kept sessions, nothing to report
-            AppLogService.debug( e.getMessage( ) );
+            LOGGER.debug( "A session that is no longer valid is removed from the sessions kept by the blog" );
             BlogSessionListner.remove( session );
             return null;
         }
@@ -207,7 +209,7 @@ public class BlogServiceSession
         {
 
             // the session was invalidated: it is dropped from the kept sessions, nothing to report
-            AppLogService.debug( e.getMessage( ) );
+            LOGGER.debug( "A session that is no longer valid is removed from the sessions kept by the blog" );
             BlogSessionListner.remove( session );
         }
     }
@@ -231,7 +233,7 @@ public class BlogServiceSession
         {
 
             // the session was invalidated: it is dropped from the kept sessions, nothing to report
-            AppLogService.debug( e.getMessage( ) );
+            LOGGER.debug( "A session that is no longer valid is removed from the sessions kept by the blog" );
             BlogSessionListner.remove( session );
         }
     }
@@ -289,7 +291,7 @@ public class BlogServiceSession
         {
 
             // the session was invalidated: it is dropped from the kept sessions, nothing to report
-            AppLogService.debug( e.getMessage( ) );
+            LOGGER.debug( "A session that is no longer valid is removed from the sessions kept by the blog" );
             BlogSessionListner.remove( session );
         }
         return null;
@@ -322,7 +324,7 @@ public class BlogServiceSession
         {
 
             // the session was invalidated: it is dropped from the kept sessions, nothing to report
-            AppLogService.debug( e.getMessage( ) );
+            LOGGER.debug( "A session that is no longer valid is removed from the sessions kept by the blog" );
             BlogSessionListner.remove( session );
         }
     }

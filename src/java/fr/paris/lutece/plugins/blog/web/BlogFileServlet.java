@@ -35,10 +35,11 @@ package fr.paris.lutece.plugins.blog.web;
 
 import fr.paris.lutece.plugins.blog.business.DocContent;
 import fr.paris.lutece.plugins.blog.business.DocContentHome;
-import fr.paris.lutece.portal.service.util.AppLogService;
 import fr.paris.lutece.portal.service.util.AppPropertiesService;
 
 import org.apache.commons.lang3.StringUtils;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 
 import fr.paris.lutece.plugins.blog.service.BlogVisibilityService;
 import fr.paris.lutece.portal.business.user.AdminUser;
@@ -57,6 +58,7 @@ import jakarta.servlet.http.HttpServletResponse;
  */
 public class BlogFileServlet extends HttpServlet
 {
+    private static final Logger LOGGER = LogManager.getLogger( );
     /**
      * Generated serial Id
      */
@@ -67,8 +69,6 @@ public class BlogFileServlet extends HttpServlet
 
     // Other constants
     public static final String URL_SERVLET = "servlet/plugins/blog/file";
-    private static final String LOG_UNKNOWN_ID_RESPONSE = "Calling Blogd file servlet with unknown id file : ";
-    private static final String LOG_WRONG_ID_RESPONSE = "Calling Blogd file servlet with wrong format for parameter " + PARAMETER_ID_FILE + " : ";
     private static final String PROPERTY_MAX_AGE = "blog.fileServlet.maxAge";
     private static final long DEFAULT_MAX_AGE = 60L * 60 * 24 * 7; // 1 week
     private static final long MAX_AGE = AppPropertiesService.getPropertyLong( PROPERTY_MAX_AGE, DEFAULT_MAX_AGE );
@@ -92,7 +92,7 @@ public class BlogFileServlet extends HttpServlet
         String strIdFile = request.getParameter( PARAMETER_ID_FILE );
         if ( StringUtils.isEmpty( strIdFile ) || !StringUtils.isNumeric( strIdFile ) || strIdFile.length( ) > MAX_ID_LENGTH )
         {
-            AppLogService.error( LOG_WRONG_ID_RESPONSE + StringUtils.abbreviate( strIdFile, MAX_ID_LENGTH ) );
+            LOGGER.debug( "Blog file servlet: the id of the request is not a number" );
             httpResponse.sendError( HttpServletResponse.SC_NOT_FOUND );
             return;
         }
@@ -103,7 +103,7 @@ public class BlogFileServlet extends HttpServlet
         boolean bPublic = BlogVisibilityService.isDocumentVisible( nIdFile, request );
         if ( !bPublic && !isBlogManager( request ) )
         {
-            AppLogService.debug( "Blog file servlet: file {} not visible to this request", nIdFile );
+            LOGGER.debug( "Blog file servlet: file {} not visible to this request", nIdFile );
             httpResponse.sendError( HttpServletResponse.SC_NOT_FOUND );
             return;
         }
@@ -112,7 +112,7 @@ public class BlogFileServlet extends HttpServlet
 
         if ( docContent == null )
         {
-            AppLogService.error( LOG_UNKNOWN_ID_RESPONSE + strIdFile );
+            LOGGER.debug( "Blog file servlet: the file {} does not exist", nIdFile );
             httpResponse.sendError( HttpServletResponse.SC_NOT_FOUND );
             return;
         }
@@ -132,7 +132,8 @@ public class BlogFileServlet extends HttpServlet
         }
         catch( IOException e )
         {
-            AppLogService.error( e.getStackTrace( ), e );
+            // Most often the visitor closed the connection
+            LOGGER.debug( "Blog file servlet: the file {} was not sent to the end", nIdFile, e );
         }
     }
 

@@ -70,7 +70,8 @@ import fr.paris.lutece.portal.service.message.AdminMessage;
 import fr.paris.lutece.portal.service.message.AdminMessageService;
 import fr.paris.lutece.portal.service.portlet.PortletResourceIdService;
 import fr.paris.lutece.portal.service.rbac.RBACService;
-import fr.paris.lutece.portal.service.util.AppLogService;
+import fr.paris.lutece.portal.service.admin.AccessDeniedException;
+import fr.paris.lutece.portal.service.admin.AdminAccessDeniedLog;
 import fr.paris.lutece.portal.web.LocalVariables;
 import fr.paris.lutece.portal.web.constants.Messages;
 import fr.paris.lutece.util.json.ErrorJsonResponse;
@@ -335,7 +336,7 @@ public class BlogListPortletJspBean extends PortletJspBean
         AdminUser user = AdminUserService.getAdminUser( request );
         if ( !isPortletEditionAllowed( user ) )
         {
-            return getAjaxRefusal( request, user );
+            return getAjaxRefusal( request );
         }
         Map<String, Object> data = new HashMap<>( );
         String strButtonSearch = request.getParameter( PARAMETER_BUTTON_SEARCH );
@@ -596,7 +597,7 @@ public class BlogListPortletJspBean extends PortletJspBean
         AdminUser user = AdminUserService.getAdminUser( request );
         if ( !isPortletEditionAllowed( user ) || !BlogAjaxTokenService.isValid( request ) || !isPublishAllowed( nIdDocument, user ) )
         {
-            return getAjaxRefusal( request, user );
+            return getAjaxRefusal( request );
         }
         BlogPublication doc = PublishingService.getInstance( ).getBlogPublication( _portlet.getId( ), nIdDocument );
         if ( doc == null )
@@ -686,7 +687,7 @@ public class BlogListPortletJspBean extends PortletJspBean
                 Blog blog = BlogHome.findByPrimaryKey( nIdBlog );
                 if ( blog == null || blog.isArchived( ) || !isPublishAllowed( nIdBlog, user ) )
                 {
-                    return getAccessDeniedUrl( request, user, nIdBlog );
+                    return getAccessDeniedUrl( request, nIdBlog );
                 }
             }
         }
@@ -694,7 +695,7 @@ public class BlogListPortletJspBean extends PortletJspBean
         {
             if ( !setAfter.contains( nIdBlog ) && BlogHome.findByPrimaryKey( nIdBlog ) != null && !isPublishAllowed( nIdBlog, user ) )
             {
-                return getAccessDeniedUrl( request, user, nIdBlog );
+                return getAccessDeniedUrl( request, nIdBlog );
             }
         }
         return null;
@@ -705,15 +706,13 @@ public class BlogListPortletJspBean extends PortletJspBean
      *
      * @param request
      *            the request
-     * @param user
-     *            the user
      * @param nIdBlog
      *            the post
      * @return the URL of the message
      */
-    private static String getAccessDeniedUrl( HttpServletRequest request, AdminUser user, int nIdBlog )
+    private static String getAccessDeniedUrl( HttpServletRequest request, int nIdBlog )
     {
-        AppLogService.info( "Blog list portlet: user {} may not publish or unpublish the post {}", ( user != null ) ? user.getAccessCode( ) : null, nIdBlog );
+        AdminAccessDeniedLog.log( request, new AccessDeniedException( "publication of the post " + nIdBlog ) );
         return AdminMessageService.getMessageUrl( request, Messages.USER_ACCESS_DENIED, AdminMessage.TYPE_STOP );
     }
 
@@ -722,14 +721,11 @@ public class BlogListPortletJspBean extends PortletJspBean
      *
      * @param request
      *            the request
-     * @param user
-     *            the user
      * @return the JSON of the refusal
      */
-    private static String getAjaxRefusal( HttpServletRequest request, AdminUser user )
+    private static String getAjaxRefusal( HttpServletRequest request )
     {
-        AppLogService.info( "Blog list portlet AJAX request refused: user {}, {} {}", ( user != null ) ? user.getAccessCode( ) : null, request.getMethod( ),
-                request.getRequestURI( ) );
+        AdminAccessDeniedLog.log( request, new AccessDeniedException( "blog list portlet" ) );
         HttpServletResponse response = LocalVariables.getResponse( );
         if ( response != null )
         {

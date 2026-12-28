@@ -49,6 +49,8 @@ import jakarta.servlet.http.HttpServletRequest;
 import fr.paris.lutece.plugins.blog.service.BlogParameterService;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.text.StringEscapeUtils;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 
 import fr.paris.lutece.plugins.blog.business.portlet.BlogListPortlet;
 import fr.paris.lutece.plugins.blog.business.portlet.BlogListPortletHome;
@@ -62,7 +64,6 @@ import fr.paris.lutece.plugins.blog.service.docsearch.BlogSearchService;
 import fr.paris.lutece.plugins.blog.business.Blog;
 import fr.paris.lutece.portal.business.portlet.Portlet;
 import fr.paris.lutece.portal.service.admin.AccessDeniedException;
-import fr.paris.lutece.portal.service.util.AppLogService;
 import fr.paris.lutece.portal.business.portlet.PortletHome;
 import fr.paris.lutece.portal.business.portlet.PortletType;
 import fr.paris.lutece.portal.service.i18n.I18nService;
@@ -91,6 +92,7 @@ import fr.paris.lutece.portal.web.util.LocalizedPaginator;
 @Controller( controllerJsp = "ManagePublicationBlogs.jsp", controllerPath = "jsp/admin/plugins/blog/", right = "BLOG_MANAGEMENT", securityTokenEnabled = true )
 public class BlogPublicationJspBean extends BlogJspBean
 {
+    private static final Logger LOGGER = LogManager.getLogger( );
     private static final String UNAUTHORIZED_PUBLICATION = "Unauthorized publication";
 
     private static final long serialVersionUID = -2768032240064881165L;
@@ -253,8 +255,8 @@ public class BlogPublicationJspBean extends BlogJspBean
                 || getListAuthorizedDocumentListPortlets( blogToPublish.getId( ), new PortletOrder( ), null ).stream( )
                         .noneMatch( item -> String.valueOf( _blogPublication.getIdPortlet( ) ).equals( item.getCode( ) ) ) )
         {
-            AppLogService.info( "Blog publication refused: user {}, post {}, portlet {}", getUser( ).getAccessCode( ), _blogPublication.getIdBlog( ),
-                    _blogPublication.getIdPortlet( ) );
+            // The core writes the refusal with the user
+            LOGGER.debug( "Blog publication refused: post {}, portlet {}", _blogPublication.getIdBlog( ), _blogPublication.getIdPortlet( ) );
             throw new AccessDeniedException( UNAUTHORIZED_PUBLICATION );
         }
 
@@ -300,8 +302,8 @@ public class BlogPublicationJspBean extends BlogJspBean
                 || !RBACService.isAuthorized( PortletType.RESOURCE_TYPE, portlet.getPortletTypeId( ), PortletResourceIdService.PERMISSION_MANAGE,
                         (User) getUser( ) ) ) ) )
         {
-            AppLogService.info( "Blog unpublication refused: user {}, post {}, portlet {}", getUser( ).getAccessCode( ), _blogPublication.getIdBlog( ),
-                    _blogPublication.getIdPortlet( ) );
+            // The core writes the refusal with the user
+            LOGGER.debug( "Blog unpublication refused: post {}, portlet {}", _blogPublication.getIdBlog( ), _blogPublication.getIdPortlet( ) );
             throw new AccessDeniedException( UNAUTHORIZED_PUBLICATION );
         }
 
