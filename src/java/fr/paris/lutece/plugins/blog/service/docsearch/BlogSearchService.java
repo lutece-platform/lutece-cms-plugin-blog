@@ -33,6 +33,7 @@
  */
 package fr.paris.lutece.plugins.blog.service.docsearch;
 
+import org.apache.lucene.index.IndexNotFoundException;
 import fr.paris.lutece.plugins.blog.business.BlogSearchFilter;
 import fr.paris.lutece.plugins.blog.business.IndexerAction;
 import fr.paris.lutece.plugins.blog.business.IndexerActionFilter;
@@ -90,6 +91,7 @@ import org.apache.lucene.util.BytesRef;
 public final class BlogSearchService
 {
     private static final Logger LOGGER = LogManager.getLogger( );
+    private static final RepeatedErrorLog SEARCH_ERRORS = new RepeatedErrorLog( LOGGER );
     private static final String PROPERTY_WRITER_MERGE_FACTOR = "blog.internalIndexer.lucene.writer.mergeFactor";
     private static final String PROPERTY_ANALYSER_CLASS_NAME = "blog.internalIndexer.lucene.analyser.className";
     private static final String PATH_INDEX = "blog.internalIndexer.lucene.indexPath";
@@ -369,9 +371,17 @@ public final class BlogSearchService
             }
             searcher.getIndexReader( ).close( );
         }
+        catch( IndexNotFoundException e )
+        {
+            SEARCH_ERRORS.warnWithoutException( "noIndex", "The blogs are not indexed yet on this instance, the search gives an empty list: wait for the indexing daemon" );
+        }
+        catch( org.apache.lucene.queryparser.classic.ParseException e )
+        {
+            LOGGER.debug( "The text searched in the blogs is not a valid query" );
+        }
         catch( Exception e )
         {
-            LOGGER.error( "The index of the blogs cannot be searched: {}", RepeatedErrorLog.describe( e ) );
+            SEARCH_ERRORS.errorWithoutMessages( "search", "The index of the blogs cannot be searched, the list is empty", e );
         }
 
         convertList( listResults, listSearchResult );
@@ -541,7 +551,7 @@ public final class BlogSearchService
             }
             catch( ParseException e )
             {
-                LOGGER.error( "The date of the blog {} in the index is not valid", item.getId( ) );
+                SEARCH_ERRORS.warnWithoutException( "date", "The date of the blog " + item.getId( ) + " in the index is not valid" );
             }
 
             result.setUrl( item.getUrl( ) );

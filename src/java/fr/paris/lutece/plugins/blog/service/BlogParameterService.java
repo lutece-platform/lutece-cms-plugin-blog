@@ -62,7 +62,7 @@ public class BlogParameterService
         }
         catch (NumberFormatException e)
         {
-            LOGGER.error("Incorrect value for number mandatory tags", e);
+            LOGGER.warn( "The number of mandatory tags of the blogs is not a number, 0 is saved" );
         }
 
         if(valueNbMandatoryTags<0)
@@ -112,7 +112,7 @@ public class BlogParameterService
             }
             catch (ParseException e)
             {
-                LOGGER.error("Incorrect value for default date end publishing update", e);
+                LOGGER.warn( "The default end date of the blogs is not a date, it is not saved" );
             }
         }
     }

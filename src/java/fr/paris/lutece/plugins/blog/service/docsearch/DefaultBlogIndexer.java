@@ -33,6 +33,9 @@
  */
 package fr.paris.lutece.plugins.blog.service.docsearch;
 
+import org.apache.logging.log4j.Logger;
+import org.apache.logging.log4j.LogManager;
+import fr.paris.lutece.portal.service.util.RepeatedErrorLog;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Date;
@@ -70,6 +73,8 @@ import org.apache.lucene.document.Document;
 @ApplicationScoped
 public class DefaultBlogIndexer implements IBlogSearchIndexer
 {
+    private static final Logger LOGGER = LogManager.getLogger( );
+    private static final RepeatedErrorLog INDEX_ERRORS = new RepeatedErrorLog( LOGGER );
     private static final String PROPERTY_INDEXER_NAME = "blog.indexer.name";
     private static final String ENABLE_VALUE_TRUE = "1";
     private static final String PROPERTY_INDEXER_DESCRIPTION = "blog.indexer.description";
@@ -87,28 +92,54 @@ public class DefaultBlogIndexer implements IBlogSearchIndexer
     }
 
     /**
-     * Index given list of record
-     * 
+     * Index a blog. A blog that cannot be read does not stop the others.
+     *
      * @param indexWriter
      *            the indexWriter
-     * @param listIdBlog
-     *            The list of id blog
-     * @throws CorruptIndexException
-     *             If the index is corrupted
+     * @param nIdBlog
+     *            the id of the blog
+     * @param counts
+     *            the results of the run
+     * @return false if the blog cannot be indexed: its action is kept for the next run
      * @throws IOException
-     *             If an IO Exception occurred
+     *             if the index cannot be written
      */
-    private void indexListBlog( IndexWriter indexWriter, List<Integer> listIdBlog ) throws IOException
+    private boolean indexBlog( IndexWriter indexWriter, int nIdBlog, Counts counts ) throws IOException
     {
-        for ( Integer nBlogId : listIdBlog )
+        Document doc;
+        try
         {
-            Blog blog = BlogService.getInstance( ).findByPrimaryKeyWithoutBinaries( nBlogId );
-            if ( blog != null )
+            Blog blog = BlogService.getInstance( ).findByPrimaryKeyWithoutBinaries( nIdBlog );
+            if ( blog == null )
             {
-                Document doc = getDocument( blog );
-                indexWriter.addDocument( doc );
+                LOGGER.debug( "The blog {} no longer exists, it is not indexed", nIdBlog );
+                counts._nMissing++;
+                return true;
             }
+            doc = getDocument( blog );
         }
+        catch( IOException | RuntimeException e )
+        {
+            INDEX_ERRORS.error( String.valueOf( nIdBlog ), "The blog " + nIdBlog + " cannot be indexed", e );
+            counts._nFailed++;
+            return false;
+        }
+
+        // replaces the document if there is one
+        indexWriter.updateDocument( new Term( BlogSearchItem.FIELD_ID_HTML_DOC, Integer.toString( nIdBlog ) ), doc );
+        INDEX_ERRORS.end( String.valueOf( nIdBlog ) );
+        counts._nIndexed++;
+        return true;
+    }
+
+    /**
+     * The results of a run
+     */
+    private static final class Counts
+    {
+        private int _nIndexed;
+        private int _nFailed;
+        private int _nMissing;
     }
 
     /**
@@ -134,7 +165,7 @@ public class DefaultBlogIndexer implements IBlogSearchIndexer
     public synchronized void processIndexing( IndexWriter indexWriter, boolean bCreate, StringBuilder sbLogs )
             throws IOException, InterruptedException, SiteMessageException
     {
-        List<Integer> listIdBlog = new ArrayList<>( );
+        Counts counts = new Counts( );
 
         if ( !bCreate )
         {
@@ -145,10 +176,10 @@ public class DefaultBlogIndexer implements IBlogSearchIndexer
             {
                 sbLogBlog( sbLogs, action.getIdBlog( ), IndexerAction.TASK_CREATE );
 
-                listIdBlog = new ArrayList<>( );
-                listIdBlog.add( action.getIdBlog( ) );
-                this.indexListBlog( indexWriter, listIdBlog );
-                BlogSearchService.getInstance( ).removeIndexerAction( action.getIdAction( ) );
+                if ( indexBlog( indexWriter, action.getIdBlog( ), counts ) )
+                {
+                    BlogSearchService.getInstance( ).removeIndexerAction( action.getIdAction( ) );
+                }
             }
 
             // Update all record which must be updated
@@ -156,16 +187,10 @@ public class DefaultBlogIndexer implements IBlogSearchIndexer
             {
                 sbLogBlog( sbLogs, action.getIdBlog( ), IndexerAction.TASK_MODIFY );
 
-                Term term = new Term( BlogSearchItem.FIELD_ID_HTML_DOC, Integer.toString( action.getIdBlog( ) ) );
-                Term [ ] terms = {
-                        term
-                };
-
-                indexWriter.deleteDocuments( terms );
-                listIdBlog = new ArrayList<>( );
-                listIdBlog.add( action.getIdBlog( ) );
-                this.indexListBlog( indexWriter, listIdBlog );
-                BlogSearchService.getInstance( ).removeIndexerAction( action.getIdAction( ) );
+                if ( indexBlog( indexWriter, action.getIdBlog( ), counts ) )
+                {
+                    BlogSearchService.getInstance( ).removeIndexerAction( action.getIdAction( ) );
+                }
             }
 
             // delete all record which must be deleted
@@ -193,14 +218,18 @@ public class DefaultBlogIndexer implements IBlogSearchIndexer
 
                 sbLogBlog( sbLogs, doc.getId( ), IndexerAction.TASK_CREATE );
 
-                listIdBlog.add( doc.getId( ) );
-
+                indexBlog( indexWriter, doc.getId( ), counts );
             }
-
-            indexListBlog( indexWriter, listIdBlog );
         }
 
         indexWriter.commit( );
+
+        String strResult = counts._nIndexed + " blog(s) indexed, " + counts._nFailed + " failed, " + counts._nMissing + " missing";
+        sbLogs.append( strResult ).append( "\r\n" );
+        if ( counts._nIndexed + counts._nFailed + counts._nMissing > 0 )
+        {
+            LOGGER.info( "Indexing of the blogs: {}", strResult );
+        }
     }
 
     /**
