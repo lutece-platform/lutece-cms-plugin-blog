@@ -49,6 +49,7 @@ import fr.paris.lutece.plugins.blog.business.TagHome;
 import fr.paris.lutece.plugins.blog.business.portlet.BlogPublicationHome;
 import fr.paris.lutece.plugins.blog.service.docsearch.BlogSearchService;
 import fr.paris.lutece.plugins.blog.utils.BlogUtils;
+import fr.paris.lutece.portal.service.event.AsyncEvents;
 import fr.paris.lutece.portal.business.event.ResourceEvent;
 import fr.paris.lutece.portal.service.event.EventAction;
 import fr.paris.lutece.portal.service.event.Type.TypeQualifier;
@@ -518,7 +519,7 @@ public class BlogService
         ResourceEvent resourceEvent = new ResourceEvent( );
         resourceEvent.setIdResource( String.valueOf( blogId ) );
         resourceEvent.setTypeResource( BlogUtils.CONSTANT_TYPE_RESOURCE );
-        CDI.current( ).getBeanManager( ).getEvent( ).select( ResourceEvent.class, new TypeQualifier( EventAction.CREATE ) ).fireAsync( resourceEvent );
+        AsyncEvents.fire( CDI.current( ).getBeanManager( ).getEvent( ).select( ResourceEvent.class, new TypeQualifier( EventAction.CREATE ) ), resourceEvent );
         BlogSearchService.getInstance( ).addIndexerAction( blogId, IndexerAction.TASK_CREATE );
     }
 
@@ -527,7 +528,7 @@ public class BlogService
         ResourceEvent resourceEvent = new ResourceEvent( );
         resourceEvent.setIdResource( String.valueOf( blogId ) );
         resourceEvent.setTypeResource( BlogUtils.CONSTANT_TYPE_RESOURCE );
-        CDI.current( ).getBeanManager( ).getEvent( ).select( ResourceEvent.class, new TypeQualifier( EventAction.UPDATE ) ).fireAsync( resourceEvent );
+        AsyncEvents.fire( CDI.current( ).getBeanManager( ).getEvent( ).select( ResourceEvent.class, new TypeQualifier( EventAction.UPDATE ) ), resourceEvent );
         BlogSearchService.getInstance( ).addIndexerAction( blogId, IndexerAction.TASK_MODIFY );
     }
 
@@ -536,7 +537,7 @@ public class BlogService
         ResourceEvent resourceEvent = new ResourceEvent( );
         resourceEvent.setIdResource( String.valueOf( blogId ) );
         resourceEvent.setTypeResource( BlogUtils.CONSTANT_TYPE_RESOURCE );
-        CDI.current( ).getBeanManager( ).getEvent( ).select( ResourceEvent.class, new TypeQualifier( EventAction.REMOVE ) ).fireAsync( resourceEvent );
+        AsyncEvents.fire( CDI.current( ).getBeanManager( ).getEvent( ).select( ResourceEvent.class, new TypeQualifier( EventAction.REMOVE ) ), resourceEvent );
         BlogSearchService.getInstance( ).addIndexerAction( blogId, IndexerAction.TASK_MODIFY );
     }
 }
