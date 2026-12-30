@@ -57,7 +57,7 @@ public final class IndexerActionHome
     }
 
     /**
-     * Creation of an instance of Indexer Action
+     * Creation of an instance of Indexer Action. A creation replaces the waiting deletion of the same blog, and a deletion its waiting creation.
      * 
      * @param indexerAction
      *            The instance of the indexer action which contains the informations to store
@@ -76,40 +76,20 @@ public final class IndexerActionHome
                 nOppositeTask = IndexerAction.TASK_CREATE;
             }
 
-        boolean bAlreadyFound = false;
-
         if ( nOppositeTask > 0 )
         {
+            // only the actions of this blog: the other blogs still wait for their own indexing
             IndexerActionFilter filter = new IndexerActionFilter( );
             filter.setIdTask( nOppositeTask );
+            filter.setIdBlog( indexerAction.getIdBlog( ) );
 
-            List<IndexerAction> listIndexerActions = getList( filter );
-
-            for ( IndexerAction action : listIndexerActions )
+            for ( IndexerAction action : getList( filter ) )
             {
-                if ( action.getIdTask( ) == nOppositeTask )
-                {
-                    remove( action.getIdAction( ) );
-                }
-                else
-                    if ( action.getIdTask( ) == indexerAction.getIdTask( ) )
-                    {
-                        if ( bAlreadyFound )
-                        {
-                            remove( action.getIdAction( ) );
-                        }
-                        else
-                        {
-                            bAlreadyFound = true;
-                        }
-                    }
+                remove( action.getIdAction( ) );
             }
         }
 
-        if ( !bAlreadyFound )
-        {
-            _dao.insert( indexerAction, _plugin );
-        }
+        _dao.insert( indexerAction, _plugin );
     }
 
     /**
